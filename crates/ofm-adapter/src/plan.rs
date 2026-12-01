@@ -6,7 +6,7 @@ use match_core::{
     MatchCommandRecord, MatchEvent, MatchReplay, MatchSnapshot, ReplayHeader, Score,
     MATCH_SCHEMA_VERSION,
 };
-use ofm_engine::{LiveMatchState, MatchCommand, MatchConfig, MatchPhase, PlayerData, TeamData};
+use ofm_engine::{LiveMatchState, MatchCommand, MatchConfig, PlayerData, TeamData};
 use rand::SeedableRng;
 use rand_chacha::ChaCha12Rng;
 use serde::{Deserialize, Serialize};
@@ -78,11 +78,7 @@ pub enum PlanError {
 }
 
 impl OfmMatchPlan {
-    pub fn simulate(
-        match_id: Uuid,
-        input: MatchInput,
-        seed: u64,
-    ) -> Result<Self, PlanError> {
+    pub fn simulate(match_id: Uuid, input: MatchInput, seed: u64) -> Result<Self, PlanError> {
         Self::simulate_revision(match_id, input, seed, Vec::new(), 1)
     }
 
@@ -213,10 +209,16 @@ impl OfmMatchPlan {
         if idempotency_key.trim().is_empty() {
             return Err(PlanError::EmptyIdempotencyKey);
         }
-        if let Some(existing) = self.commands.iter().find(|item| item.idempotency_key == idempotency_key) {
+        if let Some(existing) = self
+            .commands
+            .iter()
+            .find(|item| item.idempotency_key == idempotency_key)
+        {
             let existing_command = serde_json::to_value(&existing.command)?;
             let requested_command = serde_json::to_value(&command)?;
-            if existing.effective_minute == effective_minute && existing_command == requested_command {
+            if existing.effective_minute == effective_minute
+                && existing_command == requested_command
+            {
                 return Ok(self.clone());
             }
             return Err(PlanError::IdempotencyConflict);
@@ -226,7 +228,10 @@ impl OfmMatchPlan {
             Some(last) => last.checked_add(1).ok_or(PlanError::InvalidCommandOrder)?,
             None => 0,
         };
-        let next_revision = self.revision.checked_add(1).ok_or(PlanError::InvalidCommandOrder)?;
+        let next_revision = self
+            .revision
+            .checked_add(1)
+            .ok_or(PlanError::InvalidCommandOrder)?;
         let mut commands = self.commands.clone();
         commands.push(ScheduledCommand {
             sequence,
@@ -250,9 +255,19 @@ impl OfmMatchPlan {
         }
         if locked_event_count > 0 {
             let locked_clock = self.events[locked_event_count - 1].clock_seconds;
-            let old_snapshots: Vec<_> = self.snapshots.iter().filter(|s| s.clock_seconds <= locked_clock).collect();
-            let new_snapshots: Vec<_> = rebuilt.snapshots.iter().filter(|s| s.clock_seconds <= locked_clock).collect();
-            if old_snapshots != new_snapshots { return Err(PlanError::PlayedPrefixChanged); }
+            let old_snapshots: Vec<_> = self
+                .snapshots
+                .iter()
+                .filter(|snapshot| snapshot.clock_seconds <= locked_clock)
+                .collect();
+            let new_snapshots: Vec<_> = rebuilt
+                .snapshots
+                .iter()
+                .filter(|snapshot| snapshot.clock_seconds <= locked_clock)
+                .collect();
+            if old_snapshots != new_snapshots {
+                return Err(PlanError::PlayedPrefixChanged);
+            }
         }
         Ok(rebuilt)
     }
@@ -288,6 +303,7 @@ impl OfmMatchPlan {
             snapshots: self.snapshots.clone(),
         })
     }
+
     /// Release newly due events only. Future plan events remain private.
     pub fn release_due(
         &self,
@@ -295,7 +311,9 @@ impl OfmMatchPlan {
         clock_seconds: u32,
     ) -> Result<Vec<MatchEvent>, PlanError> {
         advance_cursor_clock(cursor, clock_seconds)?;
-        let due: Vec<_> = self.events.iter()
+        let due: Vec<_> = self
+            .events
+            .iter()
             .filter(|event| {
                 event.sequence >= cursor.next_event_sequence
                     && event.clock_seconds <= clock_seconds
@@ -309,8 +327,13 @@ impl OfmMatchPlan {
     }
 }
 
-fn advance_cursor_clock(cursor: &mut PresentationCursor, clock_seconds: u32) -> Result<(), PlanError> {
-    if clock_seconds < cursor.clock_seconds { return Err(PlanError::PresentationClockRegression); }
+fn advance_cursor_clock(
+    cursor: &mut PresentationCursor,
+    clock_seconds: u32,
+) -> Result<(), PlanError> {
+    if clock_seconds < cursor.clock_seconds {
+        return Err(PlanError::PresentationClockRegression);
+    }
     cursor.clock_seconds = clock_seconds;
     Ok(())
 }
@@ -340,22 +363,40 @@ mod tests {
     fn team(prefix: &str) -> TeamData {
         let positions = [
             Position::Goalkeeper,
-            Position::Defender, Position::Defender, Position::Defender, Position::Defender,
-            Position::Midfielder, Position::Midfielder, Position::Midfielder, Position::Midfielder,
+            Position::Defender,
+            Position::Defender,
+            Position::Defender,
+            Position::Defender,
+            Position::Midfielder,
+            Position::Midfielder,
+            Position::Midfielder,
+            Position::Midfielder,
             Position::Forward, Position::Forward,
         ];
-        let players = positions.into_iter().enumerate().map(|(index, position)| {
+        let players = positions
+            .into_iter()
+            .enumerate()
+            .map(|(index, position)| {
             serde_json::from_value(serde_json::json!({
                 "id": format!("{prefix}-{index}"),
                 "name": format!("Player {index}"),
                 "position": position,
                 "condition": 85,
-                "pace": 65, "stamina": 65, "strength": 65,
-                "passing": 65, "shooting": 65, "tackling": 65,
-                "dribbling": 65, "defending": 65,
-                "positioning": 65, "vision": 65, "decisions": 65
-            })).unwrap()
-        }).collect();
+                "pace": 65,
+                "stamina": 65,
+                "strength": 65,
+                "passing": 65,
+                "shooting": 65,
+                "tackling": 65,
+                "dribbling": 65,
+                "defending": 65,
+                "positioning": 65,
+                "vision": 65,
+                "decisions": 65
+            }))
+            .unwrap()
+            })
+            .collect();
         TeamData {
             id: prefix.into(),
             name: prefix.into(),
@@ -390,7 +431,9 @@ mod tests {
     #[test]
     fn tactical_recalculation_preserves_locked_event_prefix() {
         let plan = OfmMatchPlan::simulate(Uuid::from_u128(43), input(), 99).unwrap();
-        let locked = plan.events.iter()
+        let locked = plan
+            .events
+            .iter()
             .take_while(|event| event.clock_seconds < 20 * 60)
             .count();
         assert!(locked > 0);
@@ -433,16 +476,35 @@ mod tests {
             play_style: PlayStyle::Attacking,
         };
         let items = vec![
-            ScheduledCommand { sequence: 0, effective_minute: 10, idempotency_key: "same".into(), command: command.clone() },
-            ScheduledCommand { sequence: 1, effective_minute: 20, idempotency_key: "same".into(), command },
+            ScheduledCommand {
+                sequence: 0,
+                effective_minute: 10,
+                idempotency_key: "same".into(),
+                command: command.clone(),
+            },
+            ScheduledCommand {
+                sequence: 1,
+                effective_minute: 20,
+                idempotency_key: "same".into(),
+                command,
+            },
         ];
-        assert!(matches!(validate_commands(&items), Err(PlanError::IdempotencyConflict)));
+        assert!(matches!(
+            validate_commands(&items),
+            Err(PlanError::IdempotencyConflict)
+        ));
     }
 
     #[test]
     fn presentation_cursor_rejects_clock_regression() {
-        let mut cursor = PresentationCursor { next_event_sequence: 0, clock_seconds: 1200 };
-        assert!(matches!(advance_cursor_clock(&mut cursor, 1199), Err(PlanError::PresentationClockRegression)));
+        let mut cursor = PresentationCursor {
+            next_event_sequence: 0,
+            clock_seconds: 1200,
+        };
+        assert!(matches!(
+            advance_cursor_clock(&mut cursor, 1199),
+            Err(PlanError::PresentationClockRegression)
+        ));
         assert_eq!(cursor.clock_seconds, 1200);
     }
 }
