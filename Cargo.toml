@@ -5,6 +5,7 @@ members = [
   "crates/commentary",
   "crates/spatial",
   "crates/ofm-adapter",
+  "vendor/ofm-engine",
 ]
 
 [workspace.package]
