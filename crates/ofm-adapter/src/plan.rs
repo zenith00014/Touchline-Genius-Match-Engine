@@ -61,8 +61,8 @@ pub enum PlanError {
     Serialization(#[from] serde_json::Error),
     #[error("idempotency key is empty")]
     EmptyIdempotencyKey,
-    #[error("idempotency key has already been used")]
-    DuplicateIdempotencyKey,
+    #[error("idempotency key was reused with a different command or effective time")]
+    IdempotencyConflict,
     #[error("scheduled command sequence numbers must be unique")]
     InvalidCommandOrder,
     #[error("a command was scheduled after the match had finished")]
@@ -93,6 +93,9 @@ impl OfmMatchPlan {
         mut commands: Vec<ScheduledCommand>,
         revision: u64,
     ) -> Result<Self, PlanError> {
+        if input.home.players.is_empty() || input.away.players.is_empty() {
+            return Err(AdapterError::EmptyTeam.into());
+        }
         commands.sort_by_key(|command| (command.effective_minute, command.sequence));
         validate_commands(&commands)?;
 
@@ -167,7 +170,7 @@ impl OfmMatchPlan {
                         engine_id: ENGINE_ID.into(),
                         engine_version: ENGINE_VERSION.into(),
                         ruleset_version: "ofm-live-rules-v1".into(),
-                        rng_algorithm: "ChaCha12Rng".into(),
+                        rng_algorithm: "ChaCha12Rng/rand_chacha-0.10.0".into(),
                         seed,
                         input: serde_json::to_value(&input)?,
                     },
@@ -210,12 +213,20 @@ impl OfmMatchPlan {
         if idempotency_key.trim().is_empty() {
             return Err(PlanError::EmptyIdempotencyKey);
         }
-        if self.commands.iter().any(|item| item.idempotency_key == idempotency_key) {
-            return Err(PlanError::DuplicateIdempotencyKey);
+        if let Some(existing) = self.commands.iter().find(|item| item.idempotency_key == idempotency_key) {
+            let existing_command = serde_json::to_value(&existing.command)?;
+            let requested_command = serde_json::to_value(&command)?;
+            if existing.effective_minute == effective_minute && existing_command == requested_command {
+                return Ok(self.clone());
+            }
+            return Err(PlanError::IdempotencyConflict);
         }
 
-        let sequence = self.commands.iter().map(|item| item.sequence).max()
-            .map_or(0, |last| last + 1);
+        let sequence = match self.commands.iter().map(|item| item.sequence).max() {
+            Some(last) => last.checked_add(1).ok_or(PlanError::InvalidCommandOrder)?,
+            None => 0,
+        };
+        let next_revision = self.revision.checked_add(1).ok_or(PlanError::InvalidCommandOrder)?;
         let mut commands = self.commands.clone();
         commands.push(ScheduledCommand {
             sequence,
@@ -229,7 +240,7 @@ impl OfmMatchPlan {
             self.input.clone(),
             self.seed,
             commands,
-            self.revision + 1,
+            next_revision,
         )?;
 
         if locked_event_count > rebuilt.events.len()
@@ -312,7 +323,7 @@ fn validate_commands(commands: &[ScheduledCommand]) -> Result<(), PlanError> {
             return Err(PlanError::EmptyIdempotencyKey);
         }
         if !keys.insert(command.idempotency_key.as_str()) {
-            return Err(PlanError::DuplicateIdempotencyKey);
+            return Err(PlanError::IdempotencyConflict);
         }
         if !sequences.insert(command.sequence) {
             return Err(PlanError::InvalidCommandOrder);
@@ -425,7 +436,7 @@ mod tests {
             ScheduledCommand { sequence: 0, effective_minute: 10, idempotency_key: "same".into(), command: command.clone() },
             ScheduledCommand { sequence: 1, effective_minute: 20, idempotency_key: "same".into(), command },
         ];
-        assert!(matches!(validate_commands(&items), Err(PlanError::DuplicateIdempotencyKey)));
+        assert!(matches!(validate_commands(&items), Err(PlanError::IdempotencyConflict)));
     }
 
     #[test]
