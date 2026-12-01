@@ -57,7 +57,7 @@ pub struct PresentationCursor {
 pub enum PlanError {
     #[error(transparent)]
     Adapter(#[from] AdapterError),
-    #[error("idempotency key is empty")]
+    #[error("serialization failed: {0}")]\n    Serialization(#[from] serde_json::Error),\n    #[error("idempotency key is empty")]
     EmptyIdempotencyKey,
     #[error("idempotency key has already been used")]
     DuplicateIdempotencyKey,
