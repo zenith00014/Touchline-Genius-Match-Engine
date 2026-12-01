@@ -10,7 +10,7 @@ members = [
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
-license = "GPL-3.0-or-later"
+license = "GPL-3.0-only"
 authors = ["Touchline Genius contributors"]
 
 [workspace.dependencies]
@@ -20,4 +20,4 @@ thiserror = "2"
 uuid = { version = "1", features = ["serde", "v4", "v5"] }
 rand = "=0.10.0"
 rand_chacha = "=0.10.0"
-ofm-engine = { package = "engine", git = "https://github.com/openfootmanager/openfootmanager.git", rev = "e128a84b058700b358404526cac176d15778f222" }
+ofm-engine = { package = "engine", path = "vendor/ofm-engine" }

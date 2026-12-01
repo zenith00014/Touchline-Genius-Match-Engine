@@ -10,7 +10,7 @@ The live match is then driven by a separate presentation clock. The match servic
 
 Use the OFM live-match engine, not its instant-result simulator. Its live path models match phases, minute progression, fatigue, substitutions, stoppage time, extra time, shootouts and manager commands.
 
-The adapter is responsible for:
+The vendored source snapshot is maintained under `vendor/ofm-engine`, with provenance and licensing recorded in `vendor/ofm-engine/UPSTREAM.md`. The adapter is responsible for:
 1. Building OFM inputs from the authoritative fixture, teams, players and selected tactics.
 2. Running the match to completion with a pinned engine revision and seeded PRNG.
 3. Capturing every minute result, ordered event, score and phase transition.

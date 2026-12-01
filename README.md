@@ -17,13 +17,13 @@ There is one authoritative simulation. The canonical event timeline is the sourc
 ## Workspace
 
 - `crates/match-core`: versioned match records, canonical events, timeline validation and replay envelope.
-- `crates/ofm-adapter`: adapter around the pinned OpenFootManager live-match engine.
+- `crates/ofm-adapter`: adapter around the pinned, locally vendored OpenFootManager live-match engine source.
 - `crates/commentary`: deterministic text rendering from released canonical events.
 - `crates/spatial`: presentation-only event cues. It is not an authoritative simulator.
 
 ## Current implementation status
 
-The first engine adapter pins OFM's live-match engine to commit `e128a84b058700b358404526cac176d15778f222`, seeds a ChaCha12 random stream and translates OFM events into Touchline's canonical event/replay schema.
+The vendored OFM live-match engine source is pinned to upstream commit `e128a84b058700b358404526cac176d15778f222`, seeds a ChaCha12 random stream and translates OFM events into Touchline's canonical event/replay schema.
 
 The adapter now includes full-match pre-simulation, scheduled OFM command replay, deterministic event IDs, played-event and snapshot prefix verification, and a presentation cursor that releases only due events. The live web service, persistent match scheduler, multiplayer command authorization and atomic database timeline swap remain integration work. OFM's five pitch zones also provide only coarse ball-location metadata; they are not 22-player tracking.
 
