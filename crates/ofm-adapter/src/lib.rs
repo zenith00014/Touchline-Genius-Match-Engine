@@ -183,7 +183,7 @@ fn canonical_event(
     event: &ofm_engine::MatchEvent,
 ) -> CanonicalEvent {
     CanonicalEvent {
-        id: event_uuid(match_id, sequence),
+        id: event_uuid(match_id, sequence, event),
         sequence,
         clock_seconds: u32::from(event.minute) * 60,
         phase: canonical_phase(phase),
@@ -197,10 +197,10 @@ fn canonical_event(
     }
 }
 
-fn event_uuid(match_id: Uuid, sequence: u64) -> Uuid {
-    let mut bytes = *match_id.as_bytes();
-    bytes[8..].copy_from_slice(&sequence.to_be_bytes());
-    Uuid::from_bytes(bytes)
+fn event_uuid(match_id: Uuid, sequence: u64, event: &ofm_engine::MatchEvent) -> Uuid {
+    let mut name = sequence.to_be_bytes().to_vec();
+    name.extend_from_slice(&serde_json::to_vec(event).expect("OFM match events are serializable"));
+    Uuid::new_v5(&match_id, &name)
 }
 
 fn canonical_side(side: Side) -> TeamSide {
@@ -294,10 +294,13 @@ mod tests {
     }
 
     #[test]
-    fn event_ids_are_stable_and_sequence_specific() {
+    fn event_ids_are_stable_and_change_when_the_event_changes() {
         let id = Uuid::from_u128(7);
-        assert_eq!(event_uuid(id, 3), event_uuid(id, 3));
-        assert_ne!(event_uuid(id, 3), event_uuid(id, 4));
+        let mut event = ofm_engine::MatchEvent::new(12, EventType::PassCompleted, Side::Home, Zone::Midfield);
+        assert_eq!(event_uuid(id, 3, &event), event_uuid(id, 3, &event));
+        assert_ne!(event_uuid(id, 3, &event), event_uuid(id, 4, &event));
+        event.event_type = EventType::Goal;
+        assert_ne!(event_uuid(id, 3, &event), event_uuid(id, 3, &ofm_engine::MatchEvent::new(12, EventType::PassCompleted, Side::Home, Zone::Midfield)));
     }
 
     #[test]
