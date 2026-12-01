@@ -1,0 +1,8 @@
+[package]
+name = "commentary"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+match-core = { path = "../match-core" }
