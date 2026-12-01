@@ -517,6 +517,34 @@ mod tests {
     }
 
     #[test]
+    fn replay_preserves_command_effective_time_and_idempotency_key() {
+        let command = MatchCommand::ChangePlayStyle {
+            side: Side::Home,
+            play_style: PlayStyle::Attacking,
+        };
+        let scheduled = ScheduledCommand {
+            sequence: 0,
+            effective_minute: 20,
+            idempotency_key: "tactic-20".into(),
+            command,
+        };
+        let plan = OfmMatchPlan::simulate_revision(
+            Uuid::from_u128(48),
+            input(),
+            12,
+            vec![scheduled],
+            2,
+        )
+        .unwrap();
+        let replay = plan.to_replay().unwrap();
+        assert_eq!(replay.commands.len(), 1);
+        assert_eq!(replay.commands[0].clock_seconds, 20 * 60);
+        assert_eq!(replay.commands[0].payload["effective_minute"], 20);
+        assert_eq!(replay.commands[0].payload["idempotency_key"], "tactic-20");
+        assert_eq!(replay.commands[0].payload["command"]["ChangePlayStyle"]["play_style"], "Attacking");
+    }
+
+    #[test]
     fn command_validation_rejects_duplicate_idempotency_keys() {
         let command = MatchCommand::ChangePlayStyle {
             side: Side::Home,
