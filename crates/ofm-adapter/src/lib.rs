@@ -1,4 +1,7 @@
-mod plan;\npub use plan::{OfmMatchPlan, PlanError, PresentationCursor, MatchInput, ScheduledCommand};\n\nuse match_core::{
+mod plan;
+pub use plan::{OfmMatchPlan, PlanError, PresentationCursor, MatchInput, ScheduledCommand};
+
+use match_core::{
     EventKind, MatchCommandRecord, MatchEvent as CanonicalEvent, MatchPhase as CanonicalPhase,
     MatchReplay, MatchSnapshot as CanonicalSnapshot, PitchLocation, ReplayHeader, Score,
     TeamSide, MATCH_SCHEMA_VERSION,
@@ -114,7 +117,7 @@ impl OfmLiveMatch {
 
         self.replay.events.extend(events.iter().cloned());
         let snapshot = CanonicalSnapshot {
-            sequence: self.next_event_sequence.saturating_sub(1),
+            sequence: self.next_event_sequence,
             clock_seconds: u32::from(result.minute) * 60,
             phase: canonical_phase(result.phase),
             score: Score {
