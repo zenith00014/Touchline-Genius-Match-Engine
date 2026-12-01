@@ -242,10 +242,7 @@ impl OfmMatchPlan {
         cursor: &mut PresentationCursor,
         clock_seconds: u32,
     ) -> Result<Vec<MatchEvent>, PlanError> {
-        if clock_seconds < cursor.clock_seconds {
-            return Err(PlanError::PresentationClockRegression);
-        }
-        cursor.clock_seconds = clock_seconds;
+        advance_cursor_clock(cursor, clock_seconds)?;
         let due: Vec<_> = self.events.iter()
             .filter(|event| {
                 event.sequence >= cursor.next_event_sequence
@@ -260,7 +257,7 @@ impl OfmMatchPlan {
     }
 }
 
-fn validate_commands(commands: &[ScheduledCommand]) -> Result<(), PlanError> {
+fn advance_cursor_clock(cursor: &mut PresentationCursor, clock_seconds: u32) -> Result<(), PlanError> {\n    if clock_seconds < cursor.clock_seconds { return Err(PlanError::PresentationClockRegression); }\n    cursor.clock_seconds = clock_seconds;\n    Ok(())\n}\n\nfn validate_commands(commands: &[ScheduledCommand]) -> Result<(), PlanError> {
     let mut keys = std::collections::HashSet::new();
     let mut previous_sequence = None;
     for command in commands {
