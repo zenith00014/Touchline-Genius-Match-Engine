@@ -57,7 +57,9 @@ pub struct PresentationCursor {
 pub enum PlanError {
     #[error(transparent)]
     Adapter(#[from] AdapterError),
-    #[error("serialization failed: {0}")]\n    Serialization(#[from] serde_json::Error),\n    #[error("idempotency key is empty")]
+    #[error("serialization failed: {0}")]
+    Serialization(#[from] serde_json::Error),
+    #[error("idempotency key is empty")]
     EmptyIdempotencyKey,
     #[error("idempotency key has already been used")]
     DuplicateIdempotencyKey,
@@ -233,6 +235,12 @@ impl OfmMatchPlan {
         if self.events[..locked_event_count] != rebuilt.events[..locked_event_count] {
             return Err(PlanError::PlayedPrefixChanged);
         }
+        if locked_event_count > 0 {
+            let locked_clock = self.events[locked_event_count - 1].clock_seconds;
+            let old_snapshots: Vec<_> = self.snapshots.iter().filter(|s| s.clock_seconds <= locked_clock).collect();
+            let new_snapshots: Vec<_> = rebuilt.snapshots.iter().filter(|s| s.clock_seconds <= locked_clock).collect();
+            if old_snapshots != new_snapshots { return Err(PlanError::PlayedPrefixChanged); }
+        }
         Ok(rebuilt)
     }
 
@@ -257,9 +265,15 @@ impl OfmMatchPlan {
     }
 }
 
-fn advance_cursor_clock(cursor: &mut PresentationCursor, clock_seconds: u32) -> Result<(), PlanError> {\n    if clock_seconds < cursor.clock_seconds { return Err(PlanError::PresentationClockRegression); }\n    cursor.clock_seconds = clock_seconds;\n    Ok(())\n}\n\nfn validate_commands(commands: &[ScheduledCommand]) -> Result<(), PlanError> {
+fn advance_cursor_clock(cursor: &mut PresentationCursor, clock_seconds: u32) -> Result<(), PlanError> {
+    if clock_seconds < cursor.clock_seconds { return Err(PlanError::PresentationClockRegression); }
+    cursor.clock_seconds = clock_seconds;
+    Ok(())
+}
+
+fn validate_commands(commands: &[ScheduledCommand]) -> Result<(), PlanError> {
     let mut keys = std::collections::HashSet::new();
-    let mut previous_sequence = None;
+    let mut sequences = std::collections::HashSet::new();
     for command in commands {
         if command.idempotency_key.trim().is_empty() {
             return Err(PlanError::EmptyIdempotencyKey);
@@ -267,10 +281,9 @@ fn advance_cursor_clock(cursor: &mut PresentationCursor, clock_seconds: u32) -> 
         if !keys.insert(command.idempotency_key.as_str()) {
             return Err(PlanError::DuplicateIdempotencyKey);
         }
-        if previous_sequence.is_some_and(|previous| command.sequence <= previous) {
+        if !sequences.insert(command.sequence) {
             return Err(PlanError::InvalidCommandOrder);
         }
-        previous_sequence = Some(command.sequence);
     }
     Ok(())
 }
@@ -307,38 +320,8 @@ mod tests {
 
     #[test]
     fn presentation_cursor_rejects_clock_regression() {
-        let mut cursor = PresentationCursor {
-            next_event_sequence: 0,
-            clock_seconds: 1200,
-        };
-        assert!(matches!(
-            cursor.clock_seconds.checked_sub(1).map(|clock| {
-                let dummy = OfmMatchPlan {
-                    match_id: Uuid::nil(),
-                    revision: 1,
-                    seed: 1,
-                    input: MatchInput {
-                        home: panic_team(),
-                        away: panic_team(),
-                        config: MatchConfig::default(),
-                        home_bench: vec![],
-                        away_bench: vec![],
-                        allows_extra_time: false,
-                    },
-                    commands: vec![],
-                    events: vec![],
-                    snapshots: vec![],
-                    finished: true,
-                };
-                dummy.release_due(&mut cursor, clock)
-            }),
-            Some(Err(PlanError::PresentationClockRegression))
-        ));
-    }
-
-    fn panic_team() -> TeamData {
-        // The cursor test does not execute simulation; construct the smallest
-        // valid OFM team using the public data type's default implementation.
-        TeamData::default()
+        let mut cursor = PresentationCursor { next_event_sequence: 0, clock_seconds: 1200 };
+        assert!(matches!(advance_cursor_clock(&mut cursor, 1199), Err(PlanError::PresentationClockRegression)));
+        assert_eq!(cursor.clock_seconds, 1200);
     }
 }
