@@ -84,7 +84,7 @@ impl OfmLiveMatch {
                 engine_id: ENGINE_ID.into(),
                 engine_version: ENGINE_VERSION.into(),
                 ruleset_version: "ofm-live-rules-v1".into(),
-                rng_algorithm: "ChaCha12Rng".into(),
+                rng_algorithm: "ChaCha12Rng/rand_chacha-0.10.0".into(),
                 seed,
                 input,
             },
