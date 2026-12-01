@@ -25,7 +25,7 @@ There is one authoritative simulation. The canonical event timeline is the sourc
 
 The first engine adapter pins OFM's live-match engine to commit `e128a84b058700b358404526cac176d15778f222`, seeds a ChaCha12 random stream and translates OFM events into Touchline's canonical event/replay schema.
 
-The adapter foundation exists, but pre-simulating a full match plan, scheduled in-match command replay, played-prefix verification and atomic future-timeline replacement remain implementation work. OFM's five pitch zones also provide only coarse ball-location metadata; they are not 22-player tracking.
+The adapter now includes full-match pre-simulation, scheduled OFM command replay, deterministic event IDs, played-event and snapshot prefix verification, and a presentation cursor that releases only due events. The live web service, persistent match scheduler, multiplayer command authorization and atomic database timeline swap remain integration work. OFM's five pitch zones also provide only coarse ball-location metadata; they are not 22-player tracking.
 
 ## Determinism and replay
 
