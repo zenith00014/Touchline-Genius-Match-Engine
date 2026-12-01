@@ -33,7 +33,7 @@ A replay stores the seed, engine commit identity, ruleset version, initial input
 
 ## Sources and licences
 
-See [docs/source-adoption.md](docs/source-adoption.md). OFM is GPL-3.0 and this project is GPL-3.0-or-later. Additional source decisions are documented there.
+See [docs/source-adoption.md](docs/source-adoption.md). OFM and this combined project are distributed under GPL-3.0-only. Additional source decisions are documented there.
 
 ## Development
 
