@@ -343,7 +343,7 @@ fn advance_cursor_clock(
 
 fn validate_commands(commands: &[ScheduledCommand]) -> Result<(), PlanError> {
     let mut keys = std::collections::HashSet::new();
-    let mut sequences = std::collections::HashSet::new();
+    let mut previous_sequence = None;
     for command in commands {
         if command.idempotency_key.trim().is_empty() {
             return Err(PlanError::EmptyIdempotencyKey);
@@ -351,9 +351,10 @@ fn validate_commands(commands: &[ScheduledCommand]) -> Result<(), PlanError> {
         if !keys.insert(command.idempotency_key.as_str()) {
             return Err(PlanError::IdempotencyConflict);
         }
-        if !sequences.insert(command.sequence) {
+        if previous_sequence.is_some_and(|previous| command.sequence <= previous) {
             return Err(PlanError::InvalidCommandOrder);
         }
+        previous_sequence = Some(command.sequence);
     }
     Ok(())
 }
@@ -567,6 +568,32 @@ mod tests {
         assert!(matches!(
             validate_commands(&items),
             Err(PlanError::IdempotencyConflict)
+        ));
+    }
+
+    #[test]
+    fn commands_cannot_be_reordered_to_apply_before_an_earlier_accepted_command() {
+        let command = MatchCommand::ChangePlayStyle {
+            side: Side::Home,
+            play_style: PlayStyle::Attacking,
+        };
+        let commands = vec![
+            ScheduledCommand {
+                sequence: 1,
+                effective_minute: 10,
+                idempotency_key: "later-arrival".into(),
+                command: command.clone(),
+            },
+            ScheduledCommand {
+                sequence: 0,
+                effective_minute: 20,
+                idempotency_key: "earlier-arrival".into(),
+                command,
+            },
+        ];
+        assert!(matches!(
+            validate_commands(&commands),
+            Err(PlanError::InvalidCommandOrder)
         ));
     }
 
