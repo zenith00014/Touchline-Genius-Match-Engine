@@ -118,13 +118,17 @@ impl OfmMatchPlan {
                     return Err(PlanError::CommandAfterFullTime);
                 }
                 let scheduled = &commands[command_index];
-                let payload = serde_json::to_value(&scheduled.command)?;
+                let payload = serde_json::json!({
+                    "effective_minute": scheduled.effective_minute,
+                    "idempotency_key": scheduled.idempotency_key,
+                    "command": scheduled.command,
+                });
                 state
                     .apply_command(scheduled.command.clone())
                     .map_err(AdapterError::CommandRejected)?;
                 command_records.push(MatchCommandRecord {
                     sequence: scheduled.sequence,
-                    clock_seconds: u32::from(state.minute()) * 60,
+                    clock_seconds: u32::from(scheduled.effective_minute) * 60,
                     command_type: "ofm_match_command".into(),
                     payload,
                 });
@@ -293,7 +297,7 @@ impl OfmMatchPlan {
                 engine_id: ENGINE_ID.into(),
                 engine_version: ENGINE_VERSION.into(),
                 ruleset_version: "ofm-live-rules-v1".into(),
-                rng_algorithm: "ChaCha12Rng".into(),
+                rng_algorithm: "ChaCha12Rng/rand_chacha-0.10.0".into(),
                 seed: self.seed,
                 input: serde_json::to_value(&self.input)?,
             },
@@ -508,6 +512,7 @@ mod tests {
         let replay = plan.to_replay().unwrap();
         assert_eq!(replay.header.engine_id, ENGINE_ID);
         assert_eq!(replay.header.seed, 8);
+        assert_eq!(replay.header.rng_algorithm, "ChaCha12Rng/rand_chacha-0.10.0");
         assert!(replay.validate().is_ok());
     }
 
