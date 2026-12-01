@@ -1,4 +1,4 @@
-use match_core::{
+mod plan;\npub use plan::{OfmMatchPlan, PlanError, PresentationCursor, MatchInput, ScheduledCommand};\n\nuse match_core::{
     EventKind, MatchCommandRecord, MatchEvent as CanonicalEvent, MatchPhase as CanonicalPhase,
     MatchReplay, MatchSnapshot as CanonicalSnapshot, PitchLocation, ReplayHeader, Score,
     TeamSide, MATCH_SCHEMA_VERSION,
