@@ -95,7 +95,7 @@ impl OfmMatchPlan {
         commands.sort_by_key(|command| (command.effective_minute, command.sequence));
         validate_commands(&commands)?;
 
-        let state = LiveMatchState::new(
+        let mut state = LiveMatchState::new(
             input.home.clone(),
             input.away.clone(),
             input.config.clone(),
@@ -103,7 +103,6 @@ impl OfmMatchPlan {
             input.away_bench.clone(),
             input.allows_extra_time,
         );
-        let mut state = state;
         let mut rng = ChaCha12Rng::seed_from_u64(seed);
         let mut command_index = 0usize;
         let mut next_sequence = 0u64;
@@ -448,6 +447,49 @@ mod tests {
         ).unwrap();
         assert_eq!(rebuilt.revision, plan.revision + 1);
         assert_eq!(&rebuilt.events[..locked], &plan.events[..locked]);
+    }
+
+    #[test]
+    fn retrying_the_same_command_is_idempotent() {
+        let plan = OfmMatchPlan::simulate(Uuid::from_u128(46), input(), 10).unwrap();
+        let command = MatchCommand::ChangePlayStyle {
+            side: Side::Home,
+            play_style: PlayStyle::Attacking,
+        };
+        let first = plan
+            .recalculate(command.clone(), 20, "retry-key", 0)
+            .unwrap();
+        let retry = first
+            .recalculate(command, 20, "retry-key", 0)
+            .unwrap();
+        assert_eq!(retry.revision, first.revision);
+        assert_eq!(retry.events, first.events);
+    }
+
+    #[test]
+    fn reusing_a_command_key_for_different_input_is_rejected() {
+        let plan = OfmMatchPlan::simulate(Uuid::from_u128(47), input(), 11).unwrap();
+        let first = plan
+            .recalculate(
+                MatchCommand::ChangePlayStyle {
+                    side: Side::Home,
+                    play_style: PlayStyle::Attacking,
+                },
+                20,
+                "conflict-key",
+                0,
+            )
+            .unwrap();
+        let result = first.recalculate(
+            MatchCommand::ChangePlayStyle {
+                side: Side::Home,
+                play_style: PlayStyle::Defensive,
+            },
+            20,
+            "conflict-key",
+            0,
+        );
+        assert!(matches!(result, Err(PlanError::IdempotencyConflict)));
     }
 
     #[test]
