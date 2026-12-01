@@ -63,7 +63,7 @@ pub enum PlanError {
     EmptyIdempotencyKey,
     #[error("idempotency key has already been used")]
     DuplicateIdempotencyKey,
-    #[error("scheduled command sequence numbers must be unique and increasing")]
+    #[error("scheduled command sequence numbers must be unique")]
     InvalidCommandOrder,
     #[error("a command was scheduled after the match had finished")]
     CommandAfterFullTime,
@@ -244,6 +244,37 @@ impl OfmMatchPlan {
         Ok(rebuilt)
     }
 
+    /// Build the portable replay envelope, including command timing and idempotency keys.
+    pub fn to_replay(&self) -> Result<MatchReplay, PlanError> {
+        let commands = self.commands.iter().map(|item| {
+            let payload = serde_json::json!({
+                "effective_minute": item.effective_minute,
+                "idempotency_key": item.idempotency_key,
+                "command": item.command,
+            });
+            MatchCommandRecord {
+                sequence: item.sequence,
+                clock_seconds: u32::from(item.effective_minute) * 60,
+                command_type: "ofm_match_command".into(),
+                payload,
+            }
+        }).collect();
+        Ok(MatchReplay {
+            header: ReplayHeader {
+                schema_version: MATCH_SCHEMA_VERSION,
+                match_id: self.match_id,
+                engine_id: ENGINE_ID.into(),
+                engine_version: ENGINE_VERSION.into(),
+                ruleset_version: "ofm-live-rules-v1".into(),
+                rng_algorithm: "ChaCha12Rng".into(),
+                seed: self.seed,
+                input: serde_json::to_value(&self.input)?,
+            },
+            commands,
+            events: self.events.clone(),
+            snapshots: self.snapshots.clone(),
+        })
+    }
     /// Release newly due events only. Future plan events remain private.
     pub fn release_due(
         &self,
@@ -291,31 +322,108 @@ fn validate_commands(commands: &[ScheduledCommand]) -> Result<(), PlanError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ofm_engine::{PlayStyle, Position, Side};
+
+    fn team(prefix: &str) -> TeamData {
+        let positions = [
+            Position::Goalkeeper,
+            Position::Defender, Position::Defender, Position::Defender, Position::Defender,
+            Position::Midfielder, Position::Midfielder, Position::Midfielder, Position::Midfielder,
+            Position::Forward, Position::Forward,
+        ];
+        let players = positions.into_iter().enumerate().map(|(index, position)| {
+            serde_json::from_value(serde_json::json!({
+                "id": format!("{prefix}-{index}"),
+                "name": format!("Player {index}"),
+                "position": position,
+                "condition": 85,
+                "pace": 65, "stamina": 65, "strength": 65,
+                "passing": 65, "shooting": 65, "tackling": 65,
+                "dribbling": 65, "defending": 65,
+                "positioning": 65, "vision": 65, "decisions": 65
+            })).unwrap()
+        }).collect();
+        TeamData {
+            id: prefix.into(),
+            name: prefix.into(),
+            formation: "4-4-2".into(),
+            play_style: PlayStyle::Balanced,
+            players,
+            tactics: Default::default(),
+        }
+    }
+
+    fn input() -> MatchInput {
+        MatchInput {
+            home: team("home"),
+            away: team("away"),
+            config: MatchConfig::default(),
+            home_bench: vec![],
+            away_bench: vec![],
+            allows_extra_time: false,
+        }
+    }
+
+    #[test]
+    fn same_seed_and_input_produce_identical_full_match_plans() {
+        let id = Uuid::from_u128(42);
+        let first = OfmMatchPlan::simulate(id, input(), 1234).unwrap();
+        let second = OfmMatchPlan::simulate(id, input(), 1234).unwrap();
+        assert!(first.finished);
+        assert_eq!(first.events, second.events);
+        assert_eq!(first.snapshots, second.snapshots);
+    }
+
+    #[test]
+    fn tactical_recalculation_preserves_locked_event_prefix() {
+        let plan = OfmMatchPlan::simulate(Uuid::from_u128(43), input(), 99).unwrap();
+        let locked = plan.events.iter()
+            .take_while(|event| event.clock_seconds < 20 * 60)
+            .count();
+        assert!(locked > 0);
+        let rebuilt = plan.recalculate(
+            MatchCommand::ChangePlayStyle {
+                side: Side::Home,
+                play_style: PlayStyle::Attacking,
+            },
+            20,
+            "tactic-change-1",
+            locked,
+        ).unwrap();
+        assert_eq!(rebuilt.revision, plan.revision + 1);
+        assert_eq!(&rebuilt.events[..locked], &plan.events[..locked]);
+    }
+
+    #[test]
+    fn presentation_releases_only_events_due_at_the_cursor_clock() {
+        let plan = OfmMatchPlan::simulate(Uuid::from_u128(44), input(), 7).unwrap();
+        let mut cursor = PresentationCursor::default();
+        let released = plan.release_due(&mut cursor, 0).unwrap();
+        assert!(!released.is_empty());
+        assert!(released.iter().all(|event| event.clock_seconds == 0));
+        assert!(plan.release_due(&mut cursor, 0).unwrap().is_empty());
+    }
+
+    #[test]
+    fn replay_envelope_contains_engine_identity_and_seed() {
+        let plan = OfmMatchPlan::simulate(Uuid::from_u128(45), input(), 8).unwrap();
+        let replay = plan.to_replay().unwrap();
+        assert_eq!(replay.header.engine_id, ENGINE_ID);
+        assert_eq!(replay.header.seed, 8);
+        assert!(replay.validate().is_ok());
+    }
 
     #[test]
     fn command_validation_rejects_duplicate_idempotency_keys() {
         let command = MatchCommand::ChangePlayStyle {
-            side: ofm_engine::Side::Home,
-            play_style: ofm_engine::PlayStyle::Attacking,
+            side: Side::Home,
+            play_style: PlayStyle::Attacking,
         };
         let items = vec![
-            ScheduledCommand {
-                sequence: 0,
-                effective_minute: 10,
-                idempotency_key: "same".into(),
-                command: command.clone(),
-            },
-            ScheduledCommand {
-                sequence: 1,
-                effective_minute: 20,
-                idempotency_key: "same".into(),
-                command,
-            },
+            ScheduledCommand { sequence: 0, effective_minute: 10, idempotency_key: "same".into(), command: command.clone() },
+            ScheduledCommand { sequence: 1, effective_minute: 20, idempotency_key: "same".into(), command },
         ];
-        assert!(matches!(
-            validate_commands(&items),
-            Err(PlanError::DuplicateIdempotencyKey)
-        ));
+        assert!(matches!(validate_commands(&items), Err(PlanError::DuplicateIdempotencyKey)));
     }
 
     #[test]
