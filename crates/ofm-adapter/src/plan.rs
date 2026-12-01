@@ -232,7 +232,9 @@ impl OfmMatchPlan {
             self.revision + 1,
         )?;
 
-        if self.events[..locked_event_count] != rebuilt.events[..locked_event_count] {
+        if locked_event_count > rebuilt.events.len()
+            || self.events[..locked_event_count] != rebuilt.events[..locked_event_count]
+        {
             return Err(PlanError::PlayedPrefixChanged);
         }
         if locked_event_count > 0 {
