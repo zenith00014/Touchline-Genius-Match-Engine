@@ -7,3 +7,4 @@ license.workspace = true
 [dependencies]
 match-core = { path = "../match-core" }
 serde.workspace = true
+uuid.workspace = true
