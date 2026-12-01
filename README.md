@@ -1,31 +1,39 @@
 # Touchline Genius Match Engine
 
-A server-authoritative football match engine designed for multiplayer management football.
+A server-authoritative football match engine for a multiplayer football management game.
+
+## Match flow
+
+Users select two teams, configure lineups and tactics, then start a quick authoritative simulation. The simulator produces a private timestamped match plan. A separate presentation clock releases events as the match plays, feeding live statistics, commentary and eventually the 3D renderer.
+
+Users can change tactics or make substitutions during the match. Each accepted command triggers deterministic recalculation from the original inputs and seed with the ordered command history. The played event prefix is verified and locked; only the future schedule may be replaced.
+
+The full design is documented in [docs/match-flow.md](docs/match-flow.md).
 
 ## Core rule
 
-There is one authoritative match simulation. The engine emits a canonical ordered event timeline. Commentary, analytics, 2D and future 3D playback consume that timeline; none independently simulates or changes match outcomes.
+There is one authoritative simulation. The canonical event timeline is the source of truth for score, stats, commentary and presentation. The renderer may stage scenes, movement and animation but cannot decide or alter football outcomes.
 
 ## Workspace
 
 - `crates/match-core`: versioned match records, canonical events, timeline validation and replay envelope.
 - `crates/ofm-adapter`: adapter around the pinned OpenFootManager live-match engine.
-- `crates/commentary`: deterministic text rendering from canonical events.
-- `crates/spatial`: presentation-only event cues. It is not part of the authoritative simulator.
+- `crates/commentary`: deterministic text rendering from released canonical events.
+- `crates/spatial`: presentation-only event cues. It is not an authoritative simulator.
 
-## Match engine status
+## Current implementation status
 
-The first executable engine integration uses OFM's **live** match path, not its instant score generator. The adapter pins OFM to commit `e128a84b058700b358404526cac176d15778f222`, seeds a ChaCha12 random stream, accepts OFM match commands, and translates its minute events into Touchline's canonical event and replay schema.
+The first engine adapter pins OFM's live-match engine to commit `e128a84b058700b358404526cac176d15778f222`, seeds a ChaCha12 random stream and translates OFM events into Touchline's canonical event/replay schema.
 
-The adapter currently maps OFM's five pitch zones to coarse normalized locations. It does not yet provide player tracking, physics, or 22-player spatial snapshots. Those are not required for the match engine milestone.
+The adapter foundation exists, but pre-simulating a full match plan, scheduled in-match command replay, played-prefix verification and atomic future-timeline replacement remain implementation work. OFM's five pitch zones also provide only coarse ball-location metadata; they are not 22-player tracking.
 
 ## Determinism and replay
 
-A replay stores the seed, engine commit identity, ruleset version, initial inputs, ordered manager commands, canonical events and snapshots. Re-simulation is only verified when the exact engine revision, PRNG implementation, inputs and command order reproduce the stored result. Persisted events remain the source of truth for playback.
+A replay stores the seed, engine commit identity, ruleset version, initial inputs, ordered manager commands, canonical events and snapshots. Persisted events remain the playback source of truth. Re-simulation is considered verified only when tests reproduce identical played prefixes for fixed engine version, PRNG, inputs and command ordering.
 
 ## Sources and licences
 
-See [source adoption and licensing](docs/source-adoption.md). OFM is GPL-3.0 and this project is GPL-3.0-or-later. Other reviewed projects are referenced only where their code is not directly compatible with this Rust engine or falls outside the current match-engine scope.
+See [docs/source-adoption.md](docs/source-adoption.md). OFM is GPL-3.0 and this project is GPL-3.0-or-later. Additional source decisions are documented there.
 
 ## Development
 
@@ -35,4 +43,8 @@ Requires a stable Rust toolchain.
 cargo test --workspace
 ```
 
-The Rust build and tests have not yet been verified for the OFM adapter branch.
+The Rust build and workspace tests have not yet been verified for the OFM adapter branch.
+
+## Showcase deployment
+
+The Vercel showcase is intentionally not deployed during intermediate engine work. It will be published once the complete agreed web showcase exists, passes its checks and is tied to one reviewed release commit. See the release gate in [docs/match-flow.md](docs/match-flow.md).
