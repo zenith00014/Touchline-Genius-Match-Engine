@@ -7,8 +7,9 @@
 //! corresponding positive coordinate directions. No speed cap is imposed:
 //! this module validates finiteness but does not simulate or constrain physics.
 //!
-//! A ball may be at most 30 m above the pitch. Pitch and height boundaries are
-//! inclusive. A stationary ball is on the ground with zero velocity; a rolling
+//! A ball may be at most 30 m above the pitch. This generous sanity ceiling
+//! rejects corrupt snapshots; it is not a physical trajectory limit. Pitch and
+//! height boundaries are inclusive. A stationary ball is on the ground with zero velocity; a rolling
 //! ball is on the ground with zero vertical velocity and non-zero horizontal
 //! velocity; an airborne ball has strictly positive height. Airborne velocity
 //! may be zero (for example, a snapshot at an apex is not inferred from motion).
