@@ -1,0 +1,11 @@
+[package]
+name = "touchline-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+touchline-match-engine = { path = "../match-engine" }
+
+[lints]
+workspace = true
