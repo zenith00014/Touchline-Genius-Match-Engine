@@ -378,7 +378,11 @@ fn challenge_radius_is_inclusive_and_uses_starting_positions() {
         input.control_roll = 0.0;
         let result = resolve_carry(input).unwrap();
         assert_eq!(result.outcome, expected, "distance {distance}");
-        assert_eq!(result.success_probability == 1.0, expected == CarryOutcome::Retained);
+        if expected == CarryOutcome::Retained {
+            assert_eq!(result.success_probability, 1.0);
+        } else {
+            assert!(result.success_probability < 1.0);
+        }
     }
 
     // A defender close to the target but outside the start-position radius
@@ -559,4 +563,58 @@ fn diagonal_corner_to_corner_movement_is_finite_and_capped_at_target() {
     assert_position_in_bounds(result.ball_position);
     assert!(result.distance_moved_meters.is_finite());
     assert!((result.distance_moved_meters - 105.0_f32.hypot(68.0)).abs() < 0.001);
+}
+
+
+#[test]
+fn invalid_players_coordinates_and_contest_rolls_are_rejected() {
+    let mut carrier = player(1, 5);
+    carrier.attributes.dribbling = 0;
+    assert_eq!(
+        resolve_carry(base_input(&carrier)),
+        Err(CarryError::InvalidCarrier)
+    );
+
+    let valid_carrier = player(2, 5);
+    for invalid_coordinate in [
+        f32::NAN,
+        f32::INFINITY,
+        f32::NEG_INFINITY,
+        -0.001,
+        105.001,
+    ] {
+        let mut input = base_input(&valid_carrier);
+        input.start_position.x_meters = invalid_coordinate;
+        assert_eq!(resolve_carry(input), Err(CarryError::InvalidPosition));
+    }
+
+    let defender = player(3, 10);
+    let mut invalid_defender_position = base_input(&valid_carrier);
+    invalid_defender_position.defender = Some(DefenderInput {
+        player: &defender,
+        position: Coordinates {
+            x_meters: 22.0,
+            y_meters: f32::INFINITY,
+        },
+        pressure: 0.5,
+    });
+    assert_eq!(
+        resolve_carry(invalid_defender_position),
+        Err(CarryError::InvalidPosition)
+    );
+
+    for contest_roll in [
+        f32::NAN,
+        f32::INFINITY,
+        f32::NEG_INFINITY,
+        -0.001,
+        1.0,
+    ] {
+        let mut input = base_input(&valid_carrier);
+        input.contest_roll = contest_roll;
+        assert_eq!(
+            resolve_carry(input),
+            Err(CarryError::InvalidProbabilityInput)
+        );
+    }
 }
