@@ -255,7 +255,6 @@ fn elapsed_time_overflow_does_not_partially_update_state() {
     assert_eq!(possession.duration_seconds(), 0);
 }
 
-
 fn change(
     elapsed_match_seconds: u64,
     phase_before: PossessionPhase,
@@ -531,7 +530,6 @@ fn rejects_history_transition_after_elapsed_match_time() {
 
     assert!(future.validate(&teams).is_err());
 }
-
 
 #[test]
 fn every_pair_of_possession_phases_is_a_supported_transition() {
@@ -876,7 +874,6 @@ fn every_uncontrolled_phase_rejects_any_owner_combination() {
         }
     }
 }
-
 
 #[test]
 fn rejects_historical_owner_metadata_that_disagrees_with_the_transition() {
