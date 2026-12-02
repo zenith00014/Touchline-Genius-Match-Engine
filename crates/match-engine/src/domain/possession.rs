@@ -359,7 +359,22 @@ pub(crate) mod test_support {
             .iter()
             .map(|change| (change.team_after, change.player_after))
             .collect();
+        with_history_and_validated_owners(
+            current,
+            elapsed_match_seconds,
+            duration_seconds,
+            changes,
+            validated_history_owners,
+        )
+    }
 
+    pub(crate) fn with_history_and_validated_owners(
+        current: (PossessionPhase, Option<TeamId>, Option<PlayerId>),
+        elapsed_match_seconds: u64,
+        duration_seconds: u64,
+        changes: Vec<PossessionChange>,
+        validated_history_owners: Vec<(Option<TeamId>, Option<PlayerId>)>,
+    ) -> Possession {
         Possession {
             phase: current.0,
             team_id: current.1,
