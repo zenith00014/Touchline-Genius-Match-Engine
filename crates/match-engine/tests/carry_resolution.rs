@@ -2,9 +2,9 @@
 //! Domain modules are included directly because action-module registration is
 //! intentionally owned by the integration coordinator.
 #[path = "../src/domain/event.rs"]
-mod event;
+pub mod event;
 #[path = "../src/domain/model.rs"]
-mod model;
+pub mod model;
 
 mod domain {
     pub use crate::event;
