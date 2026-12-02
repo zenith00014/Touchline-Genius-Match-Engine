@@ -333,3 +333,34 @@ fn zero_distance_and_invalid_passer_are_rejected() {
         Err(PassError::InvalidPlayer(_))
     ));
 }
+
+#[test]
+fn passer_attributes_improve_pass_accuracy() {
+    let weaker = player_with_rating(5);
+    let stronger = player_with_rating(15);
+    let target = Coordinates {
+        x_meters: 30.0,
+        y_meters: 20.0,
+    };
+
+    let weaker_result = resolve_pass(attempt(
+        &weaker,
+        target,
+        PassTrajectory::Ground,
+        0,
+        0,
+    ))
+    .unwrap();
+    let stronger_result = resolve_pass(attempt(
+        &stronger,
+        target,
+        PassTrajectory::Ground,
+        0,
+        0,
+    ))
+    .unwrap();
+
+    assert_eq!(weaker_result.accuracy_percent, 25);
+    assert_eq!(stronger_result.accuracy_percent, 75);
+    assert!(stronger_result.accuracy_percent > weaker_result.accuracy_percent);
+}
