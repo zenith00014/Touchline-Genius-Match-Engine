@@ -72,6 +72,8 @@ pub struct PassResult {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum PassError {
     InvalidPlayer(String),
+    NonFiniteOrigin,
+    NonFiniteTarget,
     OriginOutsidePitch,
     TargetOutsidePitch,
     ZeroDistance,
@@ -83,6 +85,8 @@ impl fmt::Display for PassError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidPlayer(reason) => write!(formatter, "invalid passer: {reason}"),
+            Self::NonFiniteOrigin => write!(formatter, "pass origin contains a non-finite coordinate"),
+            Self::NonFiniteTarget => write!(formatter, "pass target contains a non-finite coordinate"),
             Self::OriginOutsidePitch => write!(formatter, "pass origin is outside the pitch"),
             Self::TargetOutsidePitch => write!(formatter, "pass target is outside the pitch"),
             Self::ZeroDistance => write!(formatter, "pass origin and target must differ"),
@@ -113,6 +117,12 @@ pub fn resolve_pass(attempt: PassAttempt<'_>) -> Result<PassResult, PassError> {
         .validate()
         .map_err(PassError::InvalidPlayer)?;
 
+    if !attempt.origin.x_meters.is_finite() || !attempt.origin.y_meters.is_finite() {
+        return Err(PassError::NonFiniteOrigin);
+    }
+    if !attempt.target.x_meters.is_finite() || !attempt.target.y_meters.is_finite() {
+        return Err(PassError::NonFiniteTarget);
+    }
     if !attempt.origin.is_on_pitch() {
         return Err(PassError::OriginOutsidePitch);
     }
