@@ -510,3 +510,44 @@ fn unavailable_player_can_resume_and_then_complete_normal_gameplay_updates() {
     assert_eq!(state.condition(), 49);
     assert!(state.validate().is_ok());
 }
+
+
+#[test]
+fn position_updates_accept_pitch_perimeter_and_reject_every_outside_edge_atomically() {
+    let valid_positions = [
+        coordinates(0.0, 0.0),
+        coordinates(0.0, 68.0),
+        coordinates(105.0, 0.0),
+        coordinates(105.0, 68.0),
+        coordinates(0.0, 34.0),
+        coordinates(105.0, 34.0),
+        coordinates(52.5, 0.0),
+        coordinates(52.5, 68.0),
+    ];
+    let mut state =
+        PlayerMatchState::new(PlayerId(18), coordinates(52.5, 34.0), 75).unwrap();
+    for position in valid_positions {
+        state.update_position(position).unwrap();
+        assert_eq!(state.position(), position);
+        assert!(state.validate().is_ok());
+    }
+
+    let just_over_x = f32::from_bits(105.0_f32.to_bits() + 1);
+    let just_over_y = f32::from_bits(68.0_f32.to_bits() + 1);
+    let invalid_positions = [
+        coordinates(-f32::from_bits(1), 34.0),
+        coordinates(just_over_x, 34.0),
+        coordinates(52.5, -f32::from_bits(1)),
+        coordinates(52.5, just_over_y),
+        coordinates(f32::NAN, 34.0),
+        coordinates(52.5, f32::INFINITY),
+    ];
+    for position in invalid_positions {
+        let before = state.clone();
+        assert_eq!(
+            state.update_position(position),
+            Err(PlayerStateError::PositionOutsidePitch)
+        );
+        assert_eq!(state, before, "invalid position partially changed state");
+    }
+}
