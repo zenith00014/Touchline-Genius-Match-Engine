@@ -168,7 +168,6 @@ fn duration_must_be_finite_and_positive() {
     assert_eq!(resolve_carry(input), Err(CarryError::InvalidDuration));
 }
 
-
 #[test]
 fn zero_distance_target_keeps_all_positions_unchanged() {
     let carrier = player(1, 5);
@@ -337,7 +336,6 @@ fn assert_position_in_bounds(position: Coordinates) {
     assert!((0.0..=68.0).contains(&position.y_meters));
 }
 
-
 #[test]
 fn defender_at_challenge_distance_boundary_is_engaged() {
     let carrier = player(1, 5);
@@ -354,7 +352,6 @@ fn defender_at_challenge_distance_boundary_is_engaged() {
     assert_eq!(result.outcome, CarryOutcome::DribbledPast);
     assert!(result.success_probability < 1.0);
 }
-
 
 #[test]
 fn challenge_radius_is_inclusive_and_uses_starting_positions() {
@@ -565,7 +562,6 @@ fn diagonal_corner_to_corner_movement_is_finite_and_capped_at_target() {
     assert!((result.distance_moved_meters - 105.0_f32.hypot(68.0)).abs() < 0.001);
 }
 
-
 #[test]
 fn invalid_players_coordinates_and_contest_rolls_are_rejected() {
     let mut carrier = player(1, 5);
@@ -617,4 +613,78 @@ fn invalid_players_coordinates_and_contest_rolls_are_rejected() {
             Err(CarryError::InvalidProbabilityInput)
         );
     }
+}
+
+
+#[test]
+fn every_probability_attribute_has_the_documented_direction_of_effect() {
+    let baseline = player(1, 5);
+    let defender = player(2, 10);
+    let probability = |carrier: &Player, style: CarryStyle| {
+        let mut input = base_input(carrier);
+        input.style = style;
+        input.defender = Some(DefenderInput {
+            player: &defender,
+            position: Coordinates {
+                x_meters: 22.0,
+                y_meters: 30.0,
+            },
+            pressure: 0.2,
+        });
+        resolve_carry(input).unwrap().success_probability
+    };
+    let base_probability = probability(&baseline, CarryStyle::Normal);
+
+    for (attribute, label) in [
+        ("technique", "technique"),
+        ("decisions", "decisions"),
+        ("pace", "pace"),
+        ("acceleration", "acceleration"),
+    ] {
+        let mut improved = baseline.clone();
+        match attribute {
+            "technique" => improved.attributes.technique = 20,
+            "decisions" => improved.attributes.decisions = 20,
+            "pace" => improved.attributes.pace = 20,
+            "acceleration" => improved.attributes.acceleration = 20,
+            _ => unreachable!(),
+        }
+        assert!(
+            probability(&improved, CarryStyle::Normal) > base_probability,
+            "increasing {label} should increase dribble success probability"
+        );
+    }
+
+    let mut better_condition = baseline.clone();
+    better_condition.condition = 100;
+    assert!(probability(&better_condition, CarryStyle::Normal) > base_probability);
+    assert!(probability(&baseline, CarryStyle::Sprint) < base_probability);
+}
+
+#[test]
+fn movement_distance_increases_with_duration_pace_acceleration_and_condition() {
+    let baseline = player(1, 5);
+    let mut short = base_input(&baseline);
+    short.duration_seconds = 0.5;
+    let short_distance = resolve_carry(short).unwrap().distance_moved_meters;
+
+    let mut longer = short;
+    longer.duration_seconds = 1.0;
+    let longer_distance = resolve_carry(longer).unwrap().distance_moved_meters;
+    assert!(longer_distance > short_distance);
+
+    let mut faster_player = baseline.clone();
+    faster_player.attributes.pace = 20;
+    faster_player.attributes.acceleration = 20;
+    let mut faster_input = base_input(&faster_player);
+    faster_input.duration_seconds = 0.5;
+    let faster_distance = resolve_carry(faster_input).unwrap().distance_moved_meters;
+    assert!(faster_distance > short_distance);
+
+    let mut fitter_player = baseline.clone();
+    fitter_player.condition = 100;
+    let mut fitter_input = base_input(&fitter_player);
+    fitter_input.duration_seconds = 0.5;
+    let fitter_distance = resolve_carry(fitter_input).unwrap().distance_moved_meters;
+    assert!(fitter_distance > short_distance);
 }
