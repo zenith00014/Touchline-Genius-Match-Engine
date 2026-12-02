@@ -1,0 +1,288 @@
+use std::error::Error;
+use std::fmt::{Display, Formatter};
+
+use crate::domain::event::Coordinates;
+use crate::domain::model::{Player, PlayerId};
+
+/// A two-dimensional, unitless direction vector aligned with the pitch axes.
+/// Each component is bounded to `[-1.0, 1.0]`; `(0.0, 0.0)` means stationary.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MovementDirection {
+    pub x: f32,
+    pub y: f32,
+}
+
+impl MovementDirection {
+    pub const STATIONARY: Self = Self { x: 0.0, y: 0.0 };
+
+    /// Creates a direction vector. Components must be finite and within `[-1, 1]`.
+    pub fn new(x: f32, y: f32) -> Result<Self, PlayerStateError> {
+        let direction = Self { x, y };
+        if direction.is_valid() {
+            Ok(direction)
+        } else {
+            Err(PlayerStateError::InvalidMovementDirection)
+        }
+    }
+
+    pub fn is_valid(self) -> bool {
+        self.x.is_finite()
+            && self.y.is_finite()
+            && (-1.0..=1.0).contains(&self.x)
+            && (-1.0..=1.0).contains(&self.y)
+    }
+}
+
+impl Default for MovementDirection {
+    fn default() -> Self {
+        Self::STATIONARY
+    }
+}
+
+/// Whether the player can currently participate in play.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PlayerMatchStatus {
+    OnPitch,
+    Substituted,
+    SentOff,
+    Unavailable,
+}
+
+/// The player's current match action; this describes state, not an action resolver.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PlayerActionState {
+    Idle,
+    Moving,
+    Passing,
+    Carrying,
+    Shooting,
+    Defending,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum PlayerStateError {
+    PositionOutsidePitch,
+    InvalidMovementDirection,
+    InvalidCondition(u8),
+    InvalidYellowCardCount(u8),
+    PlayerNotOnPitch,
+    InvalidStatusTransition {
+        from: PlayerMatchStatus,
+        to: PlayerMatchStatus,
+    },
+}
+
+impl Display for PlayerStateError {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::PositionOutsidePitch => {
+                formatter.write_str("player position must be inside the pitch")
+            }
+            Self::InvalidMovementDirection => formatter.write_str(
+                "movement direction components must be finite and between -1 and 1",
+            ),
+            Self::InvalidCondition(condition) => write!(
+                formatter,
+                "player condition must be between 0 and 100, got {condition}"
+            ),
+            Self::InvalidYellowCardCount(count) => {
+                write!(formatter, "yellow card count cannot exceed two, got {count}")
+            }
+            Self::PlayerNotOnPitch => {
+                formatter.write_str("player must be on the pitch to perform this operation")
+            }
+            Self::InvalidStatusTransition { from, to } => {
+                write!(formatter, "invalid player status transition from {from:?} to {to:?}")
+            }
+        }
+    }
+}
+
+impl Error for PlayerStateError {}
+
+/// Runtime state for one player in one match.
+///
+/// Position coordinates are measured in metres on the existing 105m × 68m pitch.
+/// Condition is a percentage in the inclusive range `0..=100`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PlayerMatchState {
+    player_id: PlayerId,
+    position: Coordinates,
+    movement_direction: MovementDirection,
+    status: PlayerMatchStatus,
+    action: PlayerActionState,
+    condition: u8,
+    yellow_cards: u8,
+}
+
+impl PlayerMatchState {
+    /// Creates an on-pitch player state at `position` with the supplied condition percentage.
+    pub fn new(
+        player_id: PlayerId,
+        position: Coordinates,
+        condition: u8,
+    ) -> Result<Self, PlayerStateError> {
+        let state = Self {
+            player_id,
+            position,
+            movement_direction: MovementDirection::STATIONARY,
+            status: PlayerMatchStatus::OnPitch,
+            action: PlayerActionState::Idle,
+            condition,
+            yellow_cards: 0,
+        };
+        state.validate()?;
+        Ok(state)
+    }
+
+    /// Builds runtime state from an existing player, preserving its match-independent condition.
+    pub fn from_player(
+        player: &Player,
+        position: Coordinates,
+    ) -> Result<Self, PlayerStateError> {
+        Self::new(player.id, position, player.condition)
+    }
+
+    pub fn player_id(&self) -> PlayerId {
+        self.player_id
+    }
+
+    pub fn position(&self) -> Coordinates {
+        self.position
+    }
+
+    pub fn movement_direction(&self) -> MovementDirection {
+        self.movement_direction
+    }
+
+    pub fn status(&self) -> PlayerMatchStatus {
+        self.status
+    }
+
+    pub fn action(&self) -> PlayerActionState {
+        self.action
+    }
+
+    pub fn condition(&self) -> u8 {
+        self.condition
+    }
+
+    pub fn yellow_cards(&self) -> u8 {
+        self.yellow_cards
+    }
+
+    pub fn is_on_pitch(&self) -> bool {
+        self.status == PlayerMatchStatus::OnPitch
+    }
+
+    /// Checks every invariant currently represented by this state.
+    pub fn validate(&self) -> Result<(), PlayerStateError> {
+        if !self.position.is_on_pitch() {
+            return Err(PlayerStateError::PositionOutsidePitch);
+        }
+        if !self.movement_direction.is_valid() {
+            return Err(PlayerStateError::InvalidMovementDirection);
+        }
+        if self.condition > 100 {
+            return Err(PlayerStateError::InvalidCondition(self.condition));
+        }
+        if self.yellow_cards > 2 {
+            return Err(PlayerStateError::InvalidYellowCardCount(self.yellow_cards));
+        }
+        if !self.is_on_pitch()
+            && (self.action != PlayerActionState::Idle
+                || self.movement_direction != MovementDirection::STATIONARY)
+        {
+            return Err(PlayerStateError::PlayerNotOnPitch);
+        }
+        Ok(())
+    }
+
+    /// Updates the player's pitch position in metres.
+    pub fn update_position(&mut self, position: Coordinates) -> Result<(), PlayerStateError> {
+        self.ensure_on_pitch()?;
+        if !position.is_on_pitch() {
+            return Err(PlayerStateError::PositionOutsidePitch);
+        }
+        self.position = position;
+        Ok(())
+    }
+
+    /// Sets the current direction vector; `(0, 0)` represents no movement.
+    pub fn set_movement_direction(
+        &mut self,
+        direction: MovementDirection,
+    ) -> Result<(), PlayerStateError> {
+        self.ensure_on_pitch()?;
+        if !direction.is_valid() {
+            return Err(PlayerStateError::InvalidMovementDirection);
+        }
+        self.movement_direction = direction;
+        Ok(())
+    }
+
+    /// Changes the current action while the player is available on the pitch.
+    pub fn set_action(&mut self, action: PlayerActionState) -> Result<(), PlayerStateError> {
+        self.ensure_on_pitch()?;
+        self.action = action;
+        Ok(())
+    }
+
+    /// Sets condition as a percentage from 0 to 100.
+    pub fn set_condition(&mut self, condition: u8) -> Result<(), PlayerStateError> {
+        if condition > 100 {
+            return Err(PlayerStateError::InvalidCondition(condition));
+        }
+        self.condition = condition;
+        Ok(())
+    }
+
+    /// Applies an allowed availability transition. Leaving the pitch clears active movement/action.
+    /// Substituted and sent-off players cannot return; an unavailable player may return to play.
+    pub fn set_status(&mut self, status: PlayerMatchStatus) -> Result<(), PlayerStateError> {
+        if status == self.status {
+            return Ok(());
+        }
+
+        let allowed = matches!(
+            (self.status, status),
+            (
+                PlayerMatchStatus::OnPitch,
+                PlayerMatchStatus::Substituted
+                    | PlayerMatchStatus::SentOff
+                    | PlayerMatchStatus::Unavailable
+            ) | (PlayerMatchStatus::Unavailable, PlayerMatchStatus::OnPitch)
+        );
+        if !allowed {
+            return Err(PlayerStateError::InvalidStatusTransition {
+                from: self.status,
+                to: status,
+            });
+        }
+
+        self.status = status;
+        if status != PlayerMatchStatus::OnPitch {
+            self.action = PlayerActionState::Idle;
+            self.movement_direction = MovementDirection::STATIONARY;
+        }
+        Ok(())
+    }
+
+    /// Records a yellow card. A second yellow automatically dismisses the player.
+    pub fn record_yellow_card(&mut self) -> Result<(), PlayerStateError> {
+        self.ensure_on_pitch()?;
+        self.yellow_cards += 1;
+        if self.yellow_cards == 2 {
+            self.set_status(PlayerMatchStatus::SentOff)?;
+        }
+        Ok(())
+    }
+
+    fn ensure_on_pitch(&self) -> Result<(), PlayerStateError> {
+        if self.is_on_pitch() {
+            Ok(())
+        } else {
+            Err(PlayerStateError::PlayerNotOnPitch)
+        }
+    }
+}
