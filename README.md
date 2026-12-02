@@ -210,6 +210,7 @@ cargo run --package touchline-cli
 ## Contribution and implementation rules
 
 - Keep `main` as the default integration branch; do not create feature branches unless explicitly requested.
+- **Branch tracking is mandatory:** create every approved new branch from the latest `main`, then immediately add it to [`BRANCH_DETAILS.md`](BRANCH_DETAILS.md). Keep its base `main` commit, purpose, creation date, latest sync with `main`, status, and merge/closure details up to date. Do not leave a branch undocumented.
 - Keep simulation and football rules inside the Rust engine.
 - Keep API, web, persistence, and presentation in separate adapters.
 - Validate all external input at trust boundaries.
