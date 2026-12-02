@@ -64,10 +64,10 @@ pub struct MatchSession {
     pub id: u64,
     pub home_team: Team,
     pub away_team: Team,
-    pub status: MatchStatus,
-    pub clock: MatchClock,
-    pub score: MatchScore,
-    pub events: Vec<MatchEvent>,
+    status: MatchStatus,
+    clock: MatchClock,
+    score: MatchScore,
+    events: Vec<MatchEvent>,
     seed: u64,
     random: SplitMix64,
 }
@@ -99,6 +99,34 @@ impl MatchSession {
             seed,
             random: SplitMix64::new(seed),
         })
+    }
+
+    pub fn id(&self) -> u64 {
+        self.id
+    }
+
+    pub fn home_team(&self) -> &Team {
+        &self.home_team
+    }
+
+    pub fn away_team(&self) -> &Team {
+        &self.away_team
+    }
+
+    pub fn status(&self) -> MatchStatus {
+        self.status
+    }
+
+    pub fn clock(&self) -> MatchClock {
+        self.clock
+    }
+
+    pub fn score(&self) -> MatchScore {
+        self.score
+    }
+
+    pub fn events(&self) -> &[MatchEvent] {
+        &self.events
     }
 
     pub fn seed(&self) -> u64 {
