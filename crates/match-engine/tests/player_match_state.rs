@@ -206,10 +206,16 @@ fn failed_mutations_are_atomic() {
     assert_eq!(state, before);
     assert_eq!(state.set_condition(101), Err(PlayerStateError::InvalidCondition(101)));
     assert_eq!(state, before);
-    assert_eq!(state.set_status(PlayerMatchStatus::Substituted).and_then(|_| state.set_status(PlayerMatchStatus::OnPitch)), Err(PlayerStateError::InvalidStatusTransition { from: PlayerMatchStatus::Substituted, to: PlayerMatchStatus::OnPitch }));
-    assert_eq!(state.status(), PlayerMatchStatus::Substituted);
-    assert_eq!(state.action(), PlayerActionState::Idle);
-    assert_eq!(state.movement_direction(), MovementDirection::STATIONARY);
+    state.set_status(PlayerMatchStatus::Substituted).unwrap();
+    let after_substitution = state.clone();
+    assert_eq!(
+        state.set_status(PlayerMatchStatus::OnPitch),
+        Err(PlayerStateError::InvalidStatusTransition {
+            from: PlayerMatchStatus::Substituted,
+            to: PlayerMatchStatus::OnPitch,
+        })
+    );
+    assert_eq!(state, after_substitution);
 }
 
 #[test]
