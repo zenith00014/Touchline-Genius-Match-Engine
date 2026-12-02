@@ -446,4 +446,5 @@ mod invariant_tests {
                 "{status:?} with movement"
             );
         }
-    }}
+    }
+}
