@@ -6,7 +6,7 @@
 use crate::domain::model::{PlayerId, Team, TeamId};
 
 /// Describes how firmly either team controls the ball.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum PossessionPhase {
     /// A player from one team is in control of the ball.
     Controlled,
@@ -15,13 +15,8 @@ pub enum PossessionPhase {
     /// The ball is free and not currently being challenged for.
     Loose,
     /// No possession state has been established.
+    #[default]
     None,
-}
-
-impl Default for PossessionPhase {
-    fn default() -> Self {
-        Self::None
-    }
 }
 
 /// A recorded transition in the possession state.
