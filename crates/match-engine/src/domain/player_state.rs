@@ -377,4 +377,74 @@ mod invariant_tests {
             Err(PlayerStateError::InvalidMovementDirection)
         );
     }
-}
+    #[test]
+    fn validate_requires_two_yellows_to_be_sent_off() {
+        for status in [
+            PlayerMatchStatus::OnPitch,
+            PlayerMatchStatus::Substituted,
+            PlayerMatchStatus::Unavailable,
+        ] {
+            let mut invalid = state();
+            invalid.status = status;
+            invalid.yellow_cards = 2;
+            assert_eq!(
+                invalid.validate(),
+                Err(PlayerStateError::InvalidDisciplinaryState {
+                    yellow_cards: 2,
+                    status,
+                })
+            );
+        }
+
+        let mut dismissed = state();
+        dismissed.status = PlayerMatchStatus::SentOff;
+        dismissed.yellow_cards = 2;
+        assert!(dismissed.validate().is_ok());
+    }
+
+    #[test]
+    fn validate_rejects_card_counts_above_two() {
+        let mut invalid = state();
+        invalid.status = PlayerMatchStatus::SentOff;
+        invalid.yellow_cards = 3;
+        assert_eq!(
+            invalid.validate(),
+            Err(PlayerStateError::InvalidYellowCardCount(3))
+        );
+    }
+
+    #[test]
+    fn validate_rejects_off_pitch_active_actions_and_nonstationary_direction() {
+        for status in [
+            PlayerMatchStatus::Substituted,
+            PlayerMatchStatus::SentOff,
+            PlayerMatchStatus::Unavailable,
+        ] {
+            for action in [
+                PlayerActionState::Moving,
+                PlayerActionState::Passing,
+                PlayerActionState::Carrying,
+                PlayerActionState::Shooting,
+                PlayerActionState::Defending,
+            ] {
+                let mut invalid = state();
+                invalid.status = status;
+                invalid.action = action;
+                assert_eq!(
+                    invalid.validate(),
+                    Err(PlayerStateError::PlayerNotOnPitch),
+                    "{status:?} with {action:?}"
+                );
+            }
+
+            let mut moving = state();
+            moving.status = status;
+            moving.movement_direction = MovementDirection { x: 0.0, y: -1.0 };
+            assert_eq!(
+                moving.validate(),
+                Err(PlayerStateError::PlayerNotOnPitch),
+                "{status:?} with movement"
+            );
+        }
+    }
+}}
