@@ -10,7 +10,8 @@ use crate::domain::model::Player;
 const PITCH_LENGTH_METERS: f32 = 105.0;
 const PITCH_WIDTH_METERS: f32 = 68.0;
 const MAX_DURATION_SECONDS: f32 = 30.0;
-/// A defender challenges only within this distance of the carrier's start position.
+/// Static-proximity cutoff: the resolver has no defender velocity or reach input.
+/// Distance is measured from the carrier's position at action start.
 const MAX_CHALLENGE_DISTANCE_METERS: f32 = 3.0;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -118,6 +119,8 @@ impl CarryInput<'_> {
 /// A defender's tackling, strength, and supplied pressure reduce the success
 /// probability. Only a defender within 3m of the carrier's starting position
 /// participates in the challenge; farther defenders are treated as absent.
+/// The 3m cutoff is a bounded static-proximity heuristic: this API has no defender
+/// velocity, reach, or trajectory data from which to model a moving challenge.
 /// The two explicit rolls make every outcome reproducible. All output positions
 /// remain within the pitch because validated endpoints are interpolated and
 /// any loose-ball point is the midpoint of two validated pitch positions.
