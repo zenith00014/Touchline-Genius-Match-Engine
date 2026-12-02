@@ -222,3 +222,86 @@ cargo run --package touchline-cli
 - Never commit credentials, private keys, production data, or restricted assets.
 - Update architecture and security documentation when a trust boundary changes.
 - Do not describe planned controls as implemented until they are deployed and verified.
+
+
+## Autonomous match-engine agent team
+
+The current implementation phase is divided among ten autonomous development agents. Each agent works on a separate feature branch created from the same approved `main` baseline, owns only its assigned source and test files, and submits work for independent review. Agents must not merge or integrate one another's changes.
+
+| Agent | Responsibility | Feature branch | Owned source | Owned tests |
+|---|---|---|---|---|
+| A1 | Pitch geometry, zones, distances, coordinate validation, attacking directions | `feature/pitch-geometry` | `domain/pitch.rs` | `tests/pitch_geometry.rs` |
+| A2 | Ball position, height, 3D velocity, movement state, last touch, validation | `feature/ball-state` | `domain/ball.rs` | `tests/ball_state.rs` |
+| A3 | Possession team/player, possession phases, changes, duration, validation | `feature/possession-model` | `domain/possession.rs` | `tests/possession.rs` |
+| A4 | Runtime player position, availability, action state, condition, transitions | `feature/player-match-state` | `domain/player_state.rs` | `tests/player_match_state.rs` |
+| A5 | Formation-based target positions, phase, mentality, width, defensive line | `feature/tactical-positioning` | `simulation/positioning.rs` | `tests/tactical_positioning.rs` |
+| A6 | Stamina depletion/recovery, workload costs, fatigue resistance, condition effects | `feature/fatigue-system` | `simulation/fatigue.rs` | `tests/fatigue.rs` |
+| A7 | Short/medium/long ground and aerial passes, accuracy, pressure, interception | `feature/pass-resolution` | `simulation/actions/pass.rs` | `tests/pass_resolution.rs` |
+| A8 | Ball carrying and dribbling, defender pressure, dispossession, loose-ball outcomes | `feature/carry-resolution` | `simulation/actions/carry.rs` | `tests/carry_resolution.rs` |
+| A9 | Shot distance/angle, shot types, accuracy, pressure, goals/saves/blocks/misses | `feature/shot-resolution` | `simulation/actions/shot.rs` | `tests/shot_resolution.rs` |
+| A10 | Goalkeeper reactions, positioning, anticipation, saves, parries, catches, rebounds | `feature/goalkeeper-behaviour` | `simulation/actions/goalkeeper.rs` | `tests/goalkeeper_behaviour.rs` |
+
+### Shared implementation contract
+
+- Reuse existing `Player`, `PlayerId`, `TeamId`, and `Coordinates` types where applicable.
+- Action resolvers are pure calculations: explicit inputs in, structured results out.
+- Do not mutate `MatchSession`, modify event definitions, or record match statistics from these feature modules.
+- Keep the engine database-free and independent of real-match datasets.
+- All calculations must be deterministic. Any probability/random decision receives an explicit deterministic input; action modules must not create their own RNG.
+- Document public calculations, units, assumptions, and validation rules.
+- Add unit or integration tests for each implementation.
+- Do not modify `main`, `lib.rs`, existing `mod.rs` files, `engine.rs`, `session.rs`, `Cargo.toml`, dependencies, shared interfaces, or another agent's owned files.
+- Submit a concise report with changed files, tests and exact results, and known limitations.
+
+### Agent 11 — Head coordinator and auditor
+
+Agent 11 works from `feature/agent-11-head-coordinator`. It is the team's head agent, technical coordinator, task-prompting lead, and independent auditor. The project owner remains the final authority.
+
+Agent 11 will:
+1. Read the project README and all ten agent communication logs.
+2. Prompt agents on the owner's behalf within the approved project scope.
+3. Track progress, dependencies, questions, blockers, and completion reports.
+4. Inspect actual code and test evidence rather than trusting self-reported completion.
+5. Identify correctness, architecture, compatibility, determinism, validation, testing, and integration flaws.
+6. Write precise audit findings and correction instructions to the responsible agent's log.
+7. Re-audit corrections and mark work approved only after verification.
+8. Coordinate the controlled integration sequence; it does not authorize agents to merge directly into `main`.
+
+### Required read-and-report protocol
+
+The persistent communication folder is on the head-agent branch:
+
+```text
+agent_chat/
+├── A1.md
+├── A2.md
+├── A3.md
+├── A4.md
+├── A5.md
+├── A6.md
+├── A7.md
+├── A8.md
+├── A9.md
+└── A10.md
+```
+
+Each file is an append-only communication log between one developer and Agent 11.
+
+**Before starting or resuming every task, each agent must:**
+1. Read the root `README.md` from `main`.
+2. Check its own `agent_chat/A<n>.md` on `feature/agent-11-head-coordinator`.
+3. Read and acknowledge the latest Agent 11 instruction in that log.
+4. Only then begin or resume implementation on its own feature branch.
+
+**After completing each task, each agent must:**
+1. Run the relevant tests and record exact commands and results.
+2. Check out `feature/agent-11-head-coordinator`.
+3. Append a report to its own `agent_chat/A<n>.md`, including task/status, feature branch and commit SHA, files changed, implementation summary, tests/results, known limitations, and blockers.
+4. Return to its own feature branch and wait for Agent 11's audit.
+5. Read and acknowledge any audit findings, implement requested corrections on its own branch, and report back through the same log.
+
+Agent 11 reads the logs, audits the actual branch implementation, and appends its review and next instructions to the corresponding log. All writers must coordinate sequential commits to the head-agent branch; never delete or rewrite earlier messages. This is a Git-based handoff process, not an always-running background chat service, so agents must explicitly check and update the files.
+
+Audit statuses: `PENDING`, `IN PROGRESS`, `REVIEW REQUIRED`, `REVISION REQUIRED`, `APPROVED`, and `BLOCKED`.
+
+See [Agent 11 operating instructions](AGENT_11.md) and the [head-agent communication folder](agent_chat/).
