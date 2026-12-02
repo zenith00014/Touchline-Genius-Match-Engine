@@ -326,6 +326,7 @@ fn status_transition_matrix_matches_the_documented_rules() {
         }
     }
 }
+
 #[test]
 fn every_action_is_available_only_while_on_pitch() {
     let actions = [
