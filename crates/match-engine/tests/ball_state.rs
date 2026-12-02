@@ -118,6 +118,30 @@ fn pitch_corners_and_edges_are_inclusive() {
 }
 
 #[test]
+fn coordinates_just_inside_each_pitch_boundary_are_valid() {
+    for (x, y) in [
+        (0.001, 34.0),
+        (PITCH_LENGTH_METERS - 0.001, 34.0),
+        (52.5, 0.001),
+        (52.5, PITCH_WIDTH_METERS - 0.001),
+    ] {
+        assert!(position(x, y, 0.0).validate().is_ok());
+    }
+}
+
+#[test]
+fn maximum_height_is_valid_for_an_airborne_ball_at_a_pitch_corner() {
+    let ball = BallState::new(
+        position(PITCH_LENGTH_METERS, PITCH_WIDTH_METERS, MAX_BALL_HEIGHT_METERS),
+        BallVelocity::ZERO,
+        BallMovementState::Airborne,
+        None,
+        None,
+    );
+    assert!(ball.is_ok());
+}
+
+#[test]
 fn coordinates_just_outside_each_pitch_boundary_are_rejected() {
     let invalid = [
         (-f32::EPSILON, 34.0),
