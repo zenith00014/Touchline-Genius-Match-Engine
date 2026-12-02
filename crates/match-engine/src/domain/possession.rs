@@ -194,11 +194,7 @@ impl Possession {
             return Err("possession history must be chronological".to_owned());
         }
 
-        let mut expected_before = (
-            PossessionPhase::None,
-            None,
-            None,
-        );
+        let mut expected_before = (PossessionPhase::None, None, None);
         for change in &self.changes {
             let actual_before = (
                 change.phase_before,
@@ -293,7 +289,6 @@ impl Possession {
         Ok(())
     }
 }
-
 
 #[cfg(test)]
 pub(crate) mod test_support {
