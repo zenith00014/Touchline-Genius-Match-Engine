@@ -531,3 +531,308 @@ fn rejects_history_transition_after_elapsed_match_time() {
 
     assert!(future.validate(&teams).is_err());
 }
+
+
+#[test]
+fn every_pair_of_possession_phases_is_a_supported_transition() {
+    let home = team(1, &[10, 11]);
+    let teams = [home.clone()];
+    let phases = [
+        PossessionPhase::None,
+        PossessionPhase::Loose,
+        PossessionPhase::Contested,
+        PossessionPhase::Controlled,
+    ];
+
+    for phase_before in phases {
+        for phase_after in phases {
+            let mut possession = Possession::new();
+            if phase_before != PossessionPhase::None {
+                let (team_id, player_id) = if phase_before == PossessionPhase::Controlled {
+                    (Some(home.id), Some(PlayerId(10)))
+                } else {
+                    (None, None)
+                };
+                possession
+                    .set_state(phase_before, team_id, player_id, &teams)
+                    .unwrap();
+            }
+
+            let (team_id, player_id) = if phase_after == PossessionPhase::Controlled {
+                let player = if phase_before == PossessionPhase::Controlled {
+                    PlayerId(11)
+                } else {
+                    PlayerId(10)
+                };
+                (Some(home.id), Some(player))
+            } else {
+                (None, None)
+            };
+            possession
+                .set_state(phase_after, team_id, player_id, &teams)
+                .unwrap();
+
+            assert_eq!(possession.phase(), phase_after);
+            assert_eq!(possession.validate(&teams), Ok(()), "{phase_before:?} -> {phase_after:?}");
+            let expected_changes = usize::from(phase_before != PossessionPhase::None)
+                + usize::from(
+                    phase_before != phase_after
+                        || (phase_before == PossessionPhase::Controlled
+                            && phase_after == PossessionPhase::Controlled),
+                );
+            assert_eq!(possession.changes().len(), expected_changes);
+        }
+    }
+}
+
+#[test]
+fn historical_controller_may_leave_the_current_roster() {
+    let home = team(1, &[10, 11]);
+    let initial_roster = [home.clone()];
+    let mut possession = Possession::new();
+
+    possession
+        .set_state(
+            PossessionPhase::Controlled,
+            Some(home.id),
+            Some(PlayerId(10)),
+            &initial_roster,
+        )
+        .unwrap();
+    possession.advance_time(4).unwrap();
+    possession
+        .set_state(
+            PossessionPhase::Controlled,
+            Some(home.id),
+            Some(PlayerId(11)),
+            &initial_roster,
+        )
+        .unwrap();
+    possession.advance_time(3).unwrap();
+
+    let updated_roster = [team(1, &[11])];
+    assert_eq!(possession.controlling_player_id(), Some(PlayerId(11)));
+    assert_eq!(possession.duration_seconds(), 7);
+    assert!(possession.validate(&updated_roster).is_ok());
+}
+
+#[test]
+fn current_controller_must_still_exist_uniquely_in_the_current_roster() {
+    let home = team(1, &[10, 11]);
+    let teams = [home.clone()];
+    let mut possession = Possession::new();
+    possession
+        .set_state(
+            PossessionPhase::Controlled,
+            Some(home.id),
+            Some(PlayerId(10)),
+            &teams,
+        )
+        .unwrap();
+
+    let missing_player = [team(1, &[11])];
+    assert!(possession.validate(&missing_player).is_err());
+
+    let duplicate_player = [team(1, &[10, 10])];
+    assert!(possession.validate(&duplicate_player).is_err());
+
+    let duplicate_team = [home.clone(), home];
+    assert!(possession.validate(&duplicate_team).is_err());
+}
+
+#[test]
+fn rejected_state_updates_leave_all_existing_state_and_history_unchanged() {
+    let home = team(1, &[10, 11]);
+    let teams = [home.clone()];
+    let mut possession = Possession::new();
+    possession
+        .set_state(
+            PossessionPhase::Controlled,
+            Some(home.id),
+            Some(PlayerId(10)),
+            &teams,
+        )
+        .unwrap();
+    possession.advance_time(17).unwrap();
+    let before = possession.clone();
+
+    assert!(possession
+        .set_state(
+            PossessionPhase::Controlled,
+            Some(TeamId(99)),
+            Some(PlayerId(10)),
+            &teams,
+        )
+        .is_err());
+    assert_eq!(possession, before);
+
+    assert!(possession
+        .set_state(
+            PossessionPhase::Contested,
+            Some(home.id),
+            None,
+            &teams,
+        )
+        .is_err());
+    assert_eq!(possession, before);
+}
+
+#[test]
+fn identical_updates_after_time_advances_do_not_add_history_or_reset_duration() {
+    let home = team(1, &[10]);
+    let teams = [home.clone()];
+    let mut possession = Possession::new();
+    possession
+        .set_state(
+            PossessionPhase::Controlled,
+            Some(home.id),
+            Some(PlayerId(10)),
+            &teams,
+        )
+        .unwrap();
+    possession.advance_time(13).unwrap();
+    let history_len = possession.changes().len();
+
+    possession
+        .set_state(
+            PossessionPhase::Controlled,
+            Some(home.id),
+            Some(PlayerId(10)),
+            &teams,
+        )
+        .unwrap();
+
+    assert_eq!(possession.changes().len(), history_len);
+    assert_eq!(possession.duration_seconds(), 13);
+    assert_eq!(possession.elapsed_match_seconds(), 13);
+}
+
+#[test]
+fn regaining_control_after_a_loose_ball_starts_a_new_duration_spell() {
+    let home = team(1, &[10]);
+    let teams = [home.clone()];
+    let mut possession = Possession::new();
+    possession
+        .set_state(
+            PossessionPhase::Controlled,
+            Some(home.id),
+            Some(PlayerId(10)),
+            &teams,
+        )
+        .unwrap();
+    possession.advance_time(20).unwrap();
+    possession
+        .set_state(PossessionPhase::Loose, None, None, &teams)
+        .unwrap();
+    possession.advance_time(6).unwrap();
+    possession
+        .set_state(
+            PossessionPhase::Controlled,
+            Some(home.id),
+            Some(PlayerId(10)),
+            &teams,
+        )
+        .unwrap();
+    possession.advance_time(2).unwrap();
+
+    assert_eq!(possession.duration_seconds(), 2);
+    assert_eq!(possession.elapsed_match_seconds(), 28);
+    assert!(possession.validate(&teams).is_ok());
+}
+
+#[test]
+fn long_transition_sequence_preserves_chain_and_duration_invariants() {
+    let home = team(1, &[10, 11]);
+    let away = team(2, &[20]);
+    let teams = [home.clone(), away.clone()];
+    let mut possession = Possession::new();
+
+    for index in 0..32 {
+        let (team, player) = if index % 2 == 0 {
+            (&home, PlayerId(10))
+        } else {
+            (&home, PlayerId(11))
+        };
+        possession
+            .set_state(
+                PossessionPhase::Controlled,
+                Some(team.id),
+                Some(player),
+                &teams,
+            )
+            .unwrap();
+        possession.advance_time(1).unwrap();
+        possession
+            .set_state(PossessionPhase::Contested, None, None, &teams)
+            .unwrap();
+        possession.advance_time(1).unwrap();
+        possession
+            .set_state(PossessionPhase::Loose, None, None, &teams)
+            .unwrap();
+        possession.advance_time(1).unwrap();
+        possession
+            .set_state(
+                PossessionPhase::Controlled,
+                Some(away.id),
+                Some(PlayerId(20)),
+                &teams,
+            )
+            .unwrap();
+        possession.advance_time(1).unwrap();
+    }
+
+    assert_eq!(possession.changes().len(), 128);
+    assert_eq!(possession.duration_seconds(), 1);
+    assert_eq!(possession.elapsed_match_seconds(), 128);
+    assert!(possession.validate(&teams).is_ok());
+}
+
+#[test]
+fn possession_duration_overflow_is_atomic_even_for_malformed_internal_state() {
+    let home = team(1, &[10]);
+    let teams = [home.clone()];
+    let invalid = test_support::with_history(
+        (
+            PossessionPhase::Controlled,
+            Some(home.id),
+            Some(PlayerId(10)),
+        ),
+        0,
+        u64::MAX,
+        vec![change(
+            0,
+            PossessionPhase::None,
+            PossessionPhase::Controlled,
+            None,
+            Some(home.id),
+            None,
+            Some(PlayerId(10)),
+        )],
+    );
+    let mut possession = invalid;
+    let before = possession.clone();
+
+    assert!(possession.advance_time(1).is_err());
+    assert_eq!(possession, before);
+}
+
+#[test]
+fn time_overflow_during_controlled_possession_is_atomic() {
+    let home = team(1, &[10]);
+    let teams = [home.clone()];
+    let mut possession = Possession::new();
+    possession
+        .set_state(
+            PossessionPhase::Controlled,
+            Some(home.id),
+            Some(PlayerId(10)),
+            &teams,
+        )
+        .unwrap();
+    possession.advance_time(u64::MAX).unwrap();
+    let before = possession.clone();
+
+    assert!(possession.advance_time(1).is_err());
+    assert_eq!(possession, before);
+    assert!(possession.validate(&teams).is_ok());
+}
