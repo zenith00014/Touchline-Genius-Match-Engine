@@ -376,7 +376,10 @@ fn geometric_distance_helpers_explicitly_accept_out_of_pitch_points() {
         3.0
     );
     assert!(distance_between(point(f32::NAN, 0.0), point(0.0, 0.0)).is_nan());
-    assert!(distance_to_goal(point(f32::INFINITY, 0.0), AttackingDirection::LeftToRight).is_infinite());
+    assert!(
+        distance_to_goal(point(f32::INFINITY, 0.0), AttackingDirection::LeftToRight)
+            .is_infinite()
+    );
 }
 
 #[test]
