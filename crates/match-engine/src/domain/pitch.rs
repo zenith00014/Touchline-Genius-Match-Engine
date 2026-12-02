@@ -4,7 +4,9 @@
 //! goal line (105 m), and Y runs from the bottom touchline (0 m) to the top
 //! touchline (68 m). Pitch-coordinate validation includes all four boundary
 //! lines. Area membership also includes its marked boundary lines. Zone
-//! dividing lines belong to the zone on their increasing-axis side.
+//! dividing lines belong to the zone on their increasing-axis side. Attacking
+//! progress is measured from a team's own goal toward its target goal, regardless
+//! of the fixed world-coordinate direction.
 
 use crate::domain::event::Coordinates;
 
@@ -71,9 +73,11 @@ pub fn is_valid_coordinate(point: Coordinates) -> bool {
 
 /// Euclidean distance between two coordinates, in metres.
 ///
-/// Coordinates are not required to be inside the pitch. Inputs should be
-/// finite; non-finite values propagate to a non-finite result. A mathematically
-/// finite distance larger than `f32::MAX` is represented as infinity.
+/// This geometric helper deliberately does not enforce pitch bounds: finite
+/// out-of-pitch points are measured normally. Non-finite components propagate
+/// to a non-finite result. A mathematical distance larger than `f32::MAX` is
+/// represented as infinity. Call [`is_valid_coordinate`] first when a
+/// gameplay position must be on the pitch.
 pub fn distance_between(a: Coordinates, b: Coordinates) -> f32 {
     (a.x_meters - b.x_meters).hypot(a.y_meters - b.y_meters)
 }
@@ -81,7 +85,9 @@ pub fn distance_between(a: Coordinates, b: Coordinates) -> f32 {
 /// Distance from a coordinate to the centre of the goal being attacked, in metres.
 ///
 /// Uses the same input policy as [`distance_between`]: points outside the pitch
-/// are accepted, and non-finite inputs are not converted into validation errors.
+/// are accepted and can therefore produce an ordinary finite distance. Non-finite
+/// inputs propagate to a non-finite result; this function is not a validator.
+/// Call [`is_valid_coordinate`] first when an on-pitch position is required.
 pub fn distance_to_goal(point: Coordinates, direction: AttackingDirection) -> f32 {
     let goal_x = match direction {
         AttackingDirection::LeftToRight => PITCH_LENGTH_METERS,
