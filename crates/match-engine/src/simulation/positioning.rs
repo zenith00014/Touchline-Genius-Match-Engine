@@ -237,7 +237,7 @@ fn append_line(
 ) {
     let count = players.len();
     let mut lane_order: Vec<usize> = (0..count).collect();
-    lane_order.sort_by_key(|index| (2 * index).abs_diff(count.saturating_sub(1)));
+    lane_order.sort_by_key(|index| (2 * *index).abs_diff(count.saturating_sub(1)));
     players.sort_by_key(|player| {
         (
             centrality_priority(player.position, line),
