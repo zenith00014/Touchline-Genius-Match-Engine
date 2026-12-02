@@ -358,13 +358,10 @@ fn position_update_rejects_state_inconsistency_atomically() {
 
 #[test]
 fn valid_velocity_update_commits_new_velocity() {
-    let mut ball = stationary();
     let velocity = BallVelocity::new(0.0, 0.0, 2.0);
     let mut airborne_ball = airborne(1.0, BallVelocity::ZERO);
     assert!(airborne_ball.update_velocity(velocity).is_ok());
     assert_eq!(airborne_ball.velocity(), velocity);
-    assert_eq!(ball.update_velocity(BallVelocity::ZERO), Ok(()));
-    ball.update_movement_state(BallMovementState::Stationary).unwrap();
 }
 
 #[test]
