@@ -755,8 +755,7 @@ fn every_numeric_tactical_setting_accepts_one_to_twenty_only() {
             TacticalPhase::Attacking,
             AttackingDirection::LeftToRight,
         )
-        )
-        .is_ok();
+        .is_ok());
     }
 
     for value in [0, 21] {
