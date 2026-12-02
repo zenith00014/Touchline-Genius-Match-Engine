@@ -61,7 +61,9 @@ pub enum PositioningError {
 impl fmt::Display for PositioningError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidTeam(message) => write!(formatter, "invalid team for positioning: {message}"),
+            Self::InvalidTeam(message) => {
+                write!(formatter, "invalid team for positioning: {message}")
+            }
         }
     }
 }
@@ -107,8 +109,16 @@ pub fn generate_target_positions(
         .collect();
 
     let formation = team.tactics.formation;
-    let defenders = take_line(&mut outfield, formation.defenders as usize, PositioningLine::Defence);
-    let midfielders = take_line(&mut outfield, formation.midfielders as usize, PositioningLine::Midfield);
+    let defenders = take_line(
+        &mut outfield,
+        formation.defenders as usize,
+        PositioningLine::Defence,
+    );
+    let midfielders = take_line(
+        &mut outfield,
+        formation.midfielders as usize,
+        PositioningLine::Midfield,
+    );
     let forwards = take_line(&mut outfield, formation.forwards as usize, PositioningLine::Attack);
 
     let mentality_shift = mentality_shift(team.tactics.mentality);
