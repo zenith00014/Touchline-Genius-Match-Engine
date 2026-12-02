@@ -610,44 +610,71 @@ fn width_changes_lateral_spacing_without_changing_longitudinal_targets() {
 
 #[test]
 fn goalkeeper_position_is_independent_of_formation_and_width() {
-    let reference_team = default_team();
-    let reference = generate_target_positions(
-        &reference_team,
-        TacticalPhase::Attacking,
-        AttackingDirection::LeftToRight,
-    )
-    .unwrap();
-    let reference_goalkeeper = reference
-        .iter()
-        .find(|target| target.line == PositioningLine::Goalkeeper)
-        .unwrap();
+    let mentalities = [
+        Mentality::VeryCautious,
+        Mentality::Cautious,
+        Mentality::Balanced,
+        Mentality::Attacking,
+        Mentality::VeryAttacking,
+    ];
 
-    for defenders in 1..=8 {
-        for midfielders in 1..=(9 - defenders) {
-            let forwards = 10 - defenders - midfielders;
-            if forwards == 0 {
-                continue;
-            }
-            for width in [1, 20] {
-                let mut team = make_team(Formation {
-                    defenders,
-                    midfielders,
-                    forwards,
-                });
-                team.tactics.width = width;
-                let targets = generate_target_positions(
-                    &team,
-                    TacticalPhase::Attacking,
+    for mentality in mentalities {
+        for defensive_line in [1, 20] {
+            for phase in [TacticalPhase::Attacking, TacticalPhase::Defensive] {
+                for direction in [
                     AttackingDirection::LeftToRight,
-                )
-                .unwrap();
-                let goalkeeper = targets
-                    .iter()
-                    .find(|target| target.line == PositioningLine::Goalkeeper)
+                    AttackingDirection::RightToLeft,
+                ] {
+                    let mut reference_team = default_team();
+                    reference_team.tactics.mentality = mentality;
+                    reference_team.tactics.defensive_line = defensive_line;
+                    reference_team.tactics.width = 1;
+                    let reference = generate_target_positions(
+                        &reference_team,
+                        phase,
+                        direction,
+                    )
                     .unwrap();
+                    let reference_goalkeeper = reference
+                        .iter()
+                        .find(|target| target.line == PositioningLine::Goalkeeper)
+                        .unwrap();
 
-                assert_eq!(goalkeeper.player_id, reference_goalkeeper.player_id);
-                assert_eq!(goalkeeper.position, reference_goalkeeper.position);
+                    assert_eq!(
+                        reference_goalkeeper.position.y_meters,
+                        PITCH_WIDTH_METERS / 2.0
+                    );
+
+                    for defenders in 1..=8 {
+                        for midfielders in 1..=(9 - defenders) {
+                            let forwards = 10 - defenders - midfielders;
+                            if forwards == 0 {
+                                continue;
+                            }
+                            for width in [1, 20] {
+                                let mut team = make_team(Formation {
+                                    defenders,
+                                    midfielders,
+                                    forwards,
+                                });
+                                team.tactics.mentality = mentality;
+                                team.tactics.defensive_line = defensive_line;
+                                team.tactics.width = width;
+                                let targets =
+                                    generate_target_positions(&team, phase, direction).unwrap();
+                                let goalkeeper = targets
+                                    .iter()
+                                    .find(|target| {
+                                        target.line == PositioningLine::Goalkeeper
+                                    })
+                                    .unwrap();
+
+                                assert_eq!(goalkeeper.player_id, reference_goalkeeper.player_id);
+                                assert_eq!(goalkeeper.position, reference_goalkeeper.position);
+                            }
+                        }
+                    }
+                }
             }
         }
     }
