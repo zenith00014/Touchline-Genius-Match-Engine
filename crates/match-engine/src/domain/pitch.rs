@@ -1,8 +1,10 @@
 //! Standard football pitch geometry (all distances are measured in metres).
 //!
-//! Coordinates use the existing match convention: X runs from the left goal
-//! line (0 m) to the right goal line (105 m), and Y runs from the bottom
-//! touchline (0 m) to the top touchline (68 m).
+//! Coordinates use metres: X runs from the left goal line (0 m) to the right
+//! goal line (105 m), and Y runs from the bottom touchline (0 m) to the top
+//! touchline (68 m). Pitch-coordinate validation includes all four boundary
+//! lines. Area membership also includes its marked boundary lines. Zone
+//! dividing lines belong to the zone on their increasing-axis side.
 
 use crate::domain::event::Coordinates;
 
@@ -27,7 +29,7 @@ pub const GOAL_AREA_WIDTH_METERS: f32 = 18.32;
 /// Penalty spot distance from the goal line, in metres.
 pub const PENALTY_SPOT_DISTANCE_METERS: f32 = 11.0;
 
-/// Direction in which a team is attacking.
+/// Direction in which a team is attacking along the pitch X axis.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AttackingDirection {
     /// Attack toward increasing X (the goal at X = 105 m).
@@ -36,7 +38,7 @@ pub enum AttackingDirection {
     RightToLeft,
 }
 
-/// Longitudinal third of the pitch, from the perspective of fixed pitch X.
+/// Longitudinal third of the pitch, using fixed pitch X rather than team-relative orientation.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PitchThird {
     Defensive,
@@ -44,7 +46,7 @@ pub enum PitchThird {
     Attacking,
 }
 
-/// Lateral lane of the pitch, from the perspective of fixed pitch Y.
+/// Lateral lane of the pitch, using fixed pitch Y.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PitchLane {
     Bottom,
@@ -67,15 +69,19 @@ pub fn is_valid_coordinate(point: Coordinates) -> bool {
         && (0.0..=PITCH_WIDTH_METERS).contains(&point.y_meters)
 }
 
-/// Euclidean distance between two pitch coordinates, in metres.
+/// Euclidean distance between two coordinates, in metres.
 ///
-/// The function also works for points outside the pitch; use
-/// [`is_valid_coordinate`] when validating input.
+/// Coordinates are not required to be inside the pitch. Inputs should be
+/// finite; non-finite values propagate to a non-finite result. A mathematically
+/// finite distance larger than `f32::MAX` is represented as infinity.
 pub fn distance_between(a: Coordinates, b: Coordinates) -> f32 {
     (a.x_meters - b.x_meters).hypot(a.y_meters - b.y_meters)
 }
 
 /// Distance from a coordinate to the centre of the goal being attacked, in metres.
+///
+/// Uses the same input policy as [`distance_between`]: points outside the pitch
+/// are accepted, and non-finite inputs are not converted into validation errors.
 pub fn distance_to_goal(point: Coordinates, direction: AttackingDirection) -> f32 {
     let goal_x = match direction {
         AttackingDirection::LeftToRight => PITCH_LENGTH_METERS,
@@ -92,9 +98,10 @@ pub fn distance_to_goal(point: Coordinates, direction: AttackingDirection) -> f3
 
 /// Classifies a valid point into one of nine equal-sized pitch zones.
 ///
-/// Dividing-line coordinates (35 m, 70 m, and the two lateral thirds)
-/// belong to the zone on their increasing-axis side, except the outer
-/// pitch boundaries which remain in the outermost zone.
+/// Coordinates are in metres and must be finite and within the inclusive
+/// pitch rectangle. Dividing lines at X = 35 m and 70 m, and Y = 68/3 m
+/// and 136/3 m, belong to the zone on their increasing-axis side. The outer
+/// pitch boundaries remain in the outermost zones.
 pub fn zone_at(point: Coordinates) -> Option<PitchZone> {
     if !is_valid_coordinate(point) {
         return None;
@@ -120,6 +127,10 @@ pub fn zone_at(point: Coordinates) -> Option<PitchZone> {
 }
 
 /// Returns true when a point lies inside either penalty area (boundary inclusive).
+///
+/// Coordinates are in metres. Both the goal-line edge, the 16.5 m depth
+/// edge, and both lateral edges are included. Non-finite or out-of-pitch
+/// coordinates return `false`.
 pub fn is_in_penalty_area(point: Coordinates) -> bool {
     if !is_valid_coordinate(point) {
         return false;
@@ -133,6 +144,10 @@ pub fn is_in_penalty_area(point: Coordinates) -> bool {
 }
 
 /// Returns true when a point lies inside either six-yard box (boundary inclusive).
+///
+/// Coordinates are in metres. Both the goal-line edge, the 5.5 m depth edge,
+/// and both lateral edges are included. Non-finite or out-of-pitch coordinates
+/// return `false`.
 pub fn is_in_goal_area(point: Coordinates) -> bool {
     if !is_valid_coordinate(point) {
         return false;
@@ -145,7 +160,11 @@ pub fn is_in_goal_area(point: Coordinates) -> bool {
             || point.x_meters >= PITCH_LENGTH_METERS - GOAL_AREA_DEPTH_METERS)
 }
 
-/// Returns the attacking-direction-adjusted longitudinal progress in [0, 105].
+/// Returns attacking-direction-adjusted longitudinal progress in metres, in `[0, 105]`.
+///
+/// `LeftToRight` measures progress as X; `RightToLeft` measures it as
+/// `105 - X`. Y does not affect progress. Invalid or non-finite coordinates
+/// return `None`.
 pub fn attacking_progress(point: Coordinates, direction: AttackingDirection) -> Option<f32> {
     if !is_valid_coordinate(point) {
         return None;
