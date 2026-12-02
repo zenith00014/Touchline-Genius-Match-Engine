@@ -309,10 +309,14 @@ impl PlayerMatchState {
     pub fn record_yellow_card(&mut self) -> Result<(), PlayerStateError> {
         self.validate()?;
         self.ensure_on_pitch()?;
-        self.yellow_cards += 1;
-        if self.yellow_cards == 2 {
+        let updated_count = self.yellow_cards + 1;
+        if updated_count == 2 {
+            // Transition while the current one-yellow state is still valid. The
+            // transition cannot fail after validation, and the count is assigned
+            // only after dismissal cleanup succeeds.
             self.set_status(PlayerMatchStatus::SentOff)?;
         }
+        self.yellow_cards = updated_count;
         Ok(())
     }
 
