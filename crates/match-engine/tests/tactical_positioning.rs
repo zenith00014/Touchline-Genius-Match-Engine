@@ -454,7 +454,6 @@ fn exhaustively_positions_every_valid_formation_and_tactical_extreme() {
     }
 }
 
-
 fn line_mean_x(targets: &[TargetPosition], line: PositioningLine) -> f32 {
     let positions: Vec<f32> = targets
         .iter()
@@ -815,14 +814,13 @@ fn every_numeric_tactical_setting_accepts_one_to_twenty_only() {
     }
 }
 
-
 #[test]
 fn goalkeeper_longitudinal_target_tracks_phase_mentality_and_defensive_line() {
     for direction in [
         AttackingDirection::LeftToRight,
         AttackingDirection::RightToLeft,
     ] {
-        let goalkeeper_x = |team: &Team, phase| {
+        let goalkeeper_x = |team: &Team, phase: TacticalPhase| {
             generate_target_positions(team, phase, direction)
                 .unwrap()
                 .into_iter()
