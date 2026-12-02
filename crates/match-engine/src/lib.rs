@@ -5,6 +5,7 @@ pub mod event;
 pub mod model;
 pub mod random;
 pub mod session;
+pub mod statistics;
 
 pub use engine::MatchEngine;
 pub use event::{Coordinates, EventType, MatchEvent, MatchPeriod};
@@ -13,3 +14,4 @@ pub use model::{
     PressingIntensity, Tactics, Team, TeamId,
 };
 pub use session::{MatchClock, MatchScore, MatchSession, MatchStatus, SessionError};
+pub use statistics::TeamStatistics;
