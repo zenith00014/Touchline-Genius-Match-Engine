@@ -437,8 +437,6 @@ fn player_conversion_rejects_invalid_player_records() {
 fn accepts_all_pitch_edges_and_rejects_values_immediately_outside() {
     let x_above = f32::from_bits(105.0_f32.to_bits() + 1);
     let y_above = f32::from_bits(68.0_f32.to_bits() + 1);
-    let x_below_zero = f32::from_bits((-0.0_f32).to_bits() + 1);
-    let y_below_zero = f32::from_bits((-0.0_f32).to_bits() + 1);
     let accepted = [
         coordinates(0.0, 0.0),
         coordinates(0.0, 68.0),
@@ -478,7 +476,6 @@ fn accepts_all_pitch_edges_and_rejects_values_immediately_outside() {
         );
     }
 
-    let _ = (x_below_zero, y_below_zero);
 }
 
 #[test]
