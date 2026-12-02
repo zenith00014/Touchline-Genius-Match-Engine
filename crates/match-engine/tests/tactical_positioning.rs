@@ -308,3 +308,149 @@ fn invalid_tactical_settings_are_rejected() {
     )
     .is_err());
 }
+
+
+fn players_in_lateral_order(
+    targets: &[TargetPosition],
+    line: PositioningLine,
+) -> Vec<PlayerId> {
+    let mut players: Vec<_> = targets
+        .iter()
+        .filter(|target| target.line == line)
+        .collect();
+    players.sort_by(|left, right| {
+        left.position
+            .y_meters
+            .total_cmp(&right.position.y_meters)
+    });
+    players.iter().map(|target| target.player_id).collect()
+}
+
+#[test]
+fn exhaustively_positions_every_valid_formation_and_tactical_extreme() {
+    let mentalities = [
+        Mentality::VeryCautious,
+        Mentality::Cautious,
+        Mentality::Balanced,
+        Mentality::Attacking,
+        Mentality::VeryAttacking,
+    ];
+
+    // Formation::validate accepts every positive integer composition of ten.
+    for defenders in 1..=8 {
+        for midfielders in 1..=(9 - defenders) {
+            let forwards = 10 - defenders - midfielders;
+            if forwards == 0 {
+                continue;
+            }
+            let formation = Formation {
+                defenders,
+                midfielders,
+                forwards,
+            };
+            let mut team = make_team(formation);
+
+            team.tactics.width = 1;
+            team.tactics.defensive_line = 1;
+            team.tactics.mentality = Mentality::Balanced;
+            let baseline = generate_target_positions(
+                &team,
+                TacticalPhase::Attacking,
+                AttackingDirection::LeftToRight,
+            )
+            .unwrap();
+
+            for mentality in mentalities {
+                for width in [1, 20] {
+                    for defensive_line in [1, 20] {
+                        team.tactics.mentality = mentality;
+                        team.tactics.width = width;
+                        team.tactics.defensive_line = defensive_line;
+
+                        for phase in [TacticalPhase::Attacking, TacticalPhase::Defensive] {
+                            let left_to_right = generate_target_positions(
+                                &team,
+                                phase,
+                                AttackingDirection::LeftToRight,
+                            )
+                            .unwrap();
+                            let repeated = generate_target_positions(
+                                &team,
+                                phase,
+                                AttackingDirection::LeftToRight,
+                            )
+                            .unwrap();
+                            let right_to_left = generate_target_positions(
+                                &team,
+                                phase,
+                                AttackingDirection::RightToLeft,
+                            )
+                            .unwrap();
+
+                            assert_eq!(left_to_right, repeated, "output must be deterministic");
+                            assert_eq!(left_to_right.len(), 11);
+                            assert_eq!(
+                                left_to_right
+                                    .iter()
+                                    .map(|target| target.player_id)
+                                    .collect::<HashSet<_>>()
+                                    .len(),
+                                11,
+                                "every starter must occur exactly once"
+                            );
+                            assert_eq!(
+                                left_to_right
+                                    .iter()
+                                    .filter(|target| target.line == PositioningLine::Goalkeeper)
+                                    .count(),
+                                1
+                            );
+                            for (line, expected) in [
+                                (PositioningLine::Defence, defenders),
+                                (PositioningLine::Midfield, midfielders),
+                                (PositioningLine::Attack, forwards),
+                            ] {
+                                assert_eq!(
+                                    left_to_right
+                                        .iter()
+                                        .filter(|target| target.line == line)
+                                        .count(),
+                                    usize::from(expected)
+                                );
+                                assert_eq!(
+                                    players_in_lateral_order(&left_to_right, line),
+                                    players_in_lateral_order(&baseline, line),
+                                    "player-to-lane assignment must not depend on tactics or phase"
+                                );
+                            }
+
+                            for target in &left_to_right {
+                                assert!(target.position.x_meters.is_finite());
+                                assert!(target.position.y_meters.is_finite());
+                                assert!(
+                                    (0.0..=PITCH_LENGTH_METERS)
+                                        .contains(&target.position.x_meters)
+                                );
+                                assert!(
+                                    (0.0..=PITCH_WIDTH_METERS)
+                                        .contains(&target.position.y_meters)
+                                );
+
+                                let mirrored = target_for(&right_to_left, target.player_id);
+                                assert!(
+                                    (target.position.x_meters + mirrored.position.x_meters
+                                        - PITCH_LENGTH_METERS)
+                                        .abs()
+                                        < 0.001
+                                );
+                                assert_eq!(target.position.y_meters, mirrored.position.y_meters);
+                                assert_eq!(target.line, mirrored.line);
+                                assert_eq!(target.area, mirrored.area);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
