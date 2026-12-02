@@ -615,7 +615,6 @@ fn invalid_players_coordinates_and_contest_rolls_are_rejected() {
     }
 }
 
-
 #[test]
 fn every_probability_attribute_has_the_documented_direction_of_effect() {
     let baseline = player(1, 5);
