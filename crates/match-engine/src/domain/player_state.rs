@@ -200,6 +200,7 @@ impl PlayerMatchState {
 
     /// Updates the player's pitch position in metres.
     pub fn update_position(&mut self, position: Coordinates) -> Result<(), PlayerStateError> {
+        self.validate()?;
         self.ensure_on_pitch()?;
         if !position.is_on_pitch() {
             return Err(PlayerStateError::PositionOutsidePitch);
@@ -213,6 +214,7 @@ impl PlayerMatchState {
         &mut self,
         direction: MovementDirection,
     ) -> Result<(), PlayerStateError> {
+        self.validate()?;
         self.ensure_on_pitch()?;
         if !direction.is_valid() {
             return Err(PlayerStateError::InvalidMovementDirection);
@@ -223,6 +225,7 @@ impl PlayerMatchState {
 
     /// Changes the current action while the player is available on the pitch.
     pub fn set_action(&mut self, action: PlayerActionState) -> Result<(), PlayerStateError> {
+        self.validate()?;
         self.ensure_on_pitch()?;
         self.action = action;
         Ok(())
@@ -230,6 +233,8 @@ impl PlayerMatchState {
 
     /// Sets condition as a percentage from 0 to 100.
     pub fn set_condition(&mut self, condition: u8) -> Result<(), PlayerStateError> {
+        self.validate()?;
+        self.ensure_on_pitch()?;
         if condition > 100 {
             return Err(PlayerStateError::InvalidCondition(condition));
         }
@@ -240,6 +245,7 @@ impl PlayerMatchState {
     /// Applies an allowed availability transition. Leaving the pitch clears active movement/action.
     /// Substituted and sent-off players cannot return; an unavailable player may return to play.
     pub fn set_status(&mut self, status: PlayerMatchStatus) -> Result<(), PlayerStateError> {
+        self.validate()?;
         if status == self.status {
             return Ok(());
         }
@@ -270,6 +276,7 @@ impl PlayerMatchState {
 
     /// Records a yellow card. A second yellow automatically dismisses the player.
     pub fn record_yellow_card(&mut self) -> Result<(), PlayerStateError> {
+        self.validate()?;
         self.ensure_on_pitch()?;
         self.yellow_cards += 1;
         if self.yellow_cards == 2 {
@@ -284,5 +291,45 @@ impl PlayerMatchState {
         } else {
             Err(PlayerStateError::PlayerNotOnPitch)
         }
+    }
+}
+
+
+#[cfg(test)]
+mod invariant_tests {
+    use super::*;
+
+    fn state() -> PlayerMatchState {
+        PlayerMatchState::new(
+            PlayerId(99),
+            Coordinates { x_meters: 52.0, y_meters: 34.0 },
+            90,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn validate_rejects_non_active_state_with_action_or_movement() {
+        let mut active_action = state();
+        active_action.status = PlayerMatchStatus::Substituted;
+        active_action.action = PlayerActionState::Moving;
+        assert_eq!(active_action.validate(), Err(PlayerStateError::PlayerNotOnPitch));
+
+        let mut active_movement = state();
+        active_movement.status = PlayerMatchStatus::SentOff;
+        active_movement.movement_direction = MovementDirection { x: 1.0, y: 0.0 };
+        assert_eq!(active_movement.validate(), Err(PlayerStateError::PlayerNotOnPitch));
+
+        let mut unavailable_action = state();
+        unavailable_action.status = PlayerMatchStatus::Unavailable;
+        unavailable_action.action = PlayerActionState::Defending;
+        assert_eq!(unavailable_action.validate(), Err(PlayerStateError::PlayerNotOnPitch));
+    }
+
+    #[test]
+    fn validate_rejects_invalid_movement_even_when_player_is_active() {
+        let mut invalid = state();
+        invalid.movement_direction = MovementDirection { x: f32::NAN, y: 0.0 };
+        assert_eq!(invalid.validate(), Err(PlayerStateError::InvalidMovementDirection));
     }
 }
