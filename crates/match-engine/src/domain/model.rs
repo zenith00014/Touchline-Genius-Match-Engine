@@ -45,10 +45,26 @@ pub struct PlayerAttributes {
 impl Default for PlayerAttributes {
     fn default() -> Self {
         Self {
-            passing: 10, technique: 10, first_touch: 10, dribbling: 10, finishing: 10,
-            long_shots: 10, tackling: 10, marking: 10, positioning: 10, vision: 10,
-            decisions: 10, composure: 10, pace: 10, acceleration: 10, stamina: 10,
-            strength: 10, jumping: 10, goalkeeping: 10, handling: 10, reflexes: 10,
+            passing: 10,
+            technique: 10,
+            first_touch: 10,
+            dribbling: 10,
+            finishing: 10,
+            long_shots: 10,
+            tackling: 10,
+            marking: 10,
+            positioning: 10,
+            vision: 10,
+            decisions: 10,
+            composure: 10,
+            pace: 10,
+            acceleration: 10,
+            stamina: 10,
+            strength: 10,
+            jumping: 10,
+            goalkeeping: 10,
+            handling: 10,
+            reflexes: 10,
         }
     }
 }
@@ -154,7 +170,11 @@ pub struct Tactics {
 impl Default for Tactics {
     fn default() -> Self {
         Self {
-            formation: Formation { defenders: 4, midfielders: 3, forwards: 3 },
+            formation: Formation {
+                defenders: 4,
+                midfielders: 3,
+                forwards: 3,
+            },
             mentality: Mentality::Balanced,
             passing_style: PassingStyle::Mixed,
             pressing: PressingIntensity::Medium,
@@ -244,8 +264,16 @@ mod tests {
 
     #[test]
     fn formation_requires_ten_outfield_players() {
-        let valid = Formation { defenders: 4, midfielders: 3, forwards: 3 };
-        let invalid = Formation { defenders: 4, midfielders: 4, forwards: 3 };
+        let valid = Formation {
+            defenders: 4,
+            midfielders: 3,
+            forwards: 3,
+        };
+        let invalid = Formation {
+            defenders: 4,
+            midfielders: 4,
+            forwards: 3,
+        };
         assert!(valid.validate().is_ok());
         assert!(invalid.validate().is_err());
     }

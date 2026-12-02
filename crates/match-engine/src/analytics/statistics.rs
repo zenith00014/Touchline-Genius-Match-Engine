@@ -2,6 +2,10 @@ use crate::domain::event::{EventType, MatchEvent};
 use crate::domain::model::TeamId;
 
 /// Basic team counters calculated from the canonical match event stream.
+///
+/// These counters intentionally describe recorded events only. They do not
+/// infer possession, pass success, expected goals, or other metrics that
+/// require richer event semantics.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct TeamStatistics {
     pub passes: u32,
@@ -20,6 +24,7 @@ pub struct TeamStatistics {
 impl TeamStatistics {
     pub fn from_events(events: &[MatchEvent], team_id: TeamId) -> Self {
         let mut statistics = Self::default();
+
         for event in events.iter().filter(|event| event.team_id == Some(team_id)) {
             match event.event_type {
                 EventType::Pass => statistics.passes += 1,
@@ -39,6 +44,7 @@ impl TeamStatistics {
                 EventType::KickOff | EventType::HalfTime | EventType::FullTime => {}
             }
         }
+
         statistics
     }
 }
@@ -76,6 +82,7 @@ mod tests {
 
         let home_stats = TeamStatistics::from_events(&events, home);
         let away_stats = TeamStatistics::from_events(&events, away);
+
         assert_eq!(home_stats.passes, 1);
         assert_eq!(home_stats.shots, 2);
         assert_eq!(home_stats.goals, 1);
