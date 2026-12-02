@@ -294,7 +294,6 @@ impl PlayerMatchState {
     }
 }
 
-
 #[cfg(test)]
 mod invariant_tests {
     use super::*;
@@ -302,7 +301,10 @@ mod invariant_tests {
     fn state() -> PlayerMatchState {
         PlayerMatchState::new(
             PlayerId(99),
-            Coordinates { x_meters: 52.0, y_meters: 34.0 },
+            Coordinates {
+                x_meters: 52.0,
+                y_meters: 34.0,
+            },
             90,
         )
         .unwrap()
@@ -313,23 +315,35 @@ mod invariant_tests {
         let mut active_action = state();
         active_action.status = PlayerMatchStatus::Substituted;
         active_action.action = PlayerActionState::Moving;
-        assert_eq!(active_action.validate(), Err(PlayerStateError::PlayerNotOnPitch));
+        assert_eq!(
+            active_action.validate(),
+            Err(PlayerStateError::PlayerNotOnPitch)
+        );
 
         let mut active_movement = state();
         active_movement.status = PlayerMatchStatus::SentOff;
         active_movement.movement_direction = MovementDirection { x: 1.0, y: 0.0 };
-        assert_eq!(active_movement.validate(), Err(PlayerStateError::PlayerNotOnPitch));
+        assert_eq!(
+            active_movement.validate(),
+            Err(PlayerStateError::PlayerNotOnPitch)
+        );
 
         let mut unavailable_action = state();
         unavailable_action.status = PlayerMatchStatus::Unavailable;
         unavailable_action.action = PlayerActionState::Defending;
-        assert_eq!(unavailable_action.validate(), Err(PlayerStateError::PlayerNotOnPitch));
+        assert_eq!(
+            unavailable_action.validate(),
+            Err(PlayerStateError::PlayerNotOnPitch)
+        );
     }
 
     #[test]
     fn validate_rejects_invalid_movement_even_when_player_is_active() {
         let mut invalid = state();
         invalid.movement_direction = MovementDirection { x: f32::NAN, y: 0.0 };
-        assert_eq!(invalid.validate(), Err(PlayerStateError::InvalidMovementDirection));
+        assert_eq!(
+            invalid.validate(),
+            Err(PlayerStateError::InvalidMovementDirection)
+        );
     }
 }
