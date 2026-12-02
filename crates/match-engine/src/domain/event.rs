@@ -34,8 +34,7 @@ pub struct Coordinates {
 
 impl Coordinates {
     pub fn is_on_pitch(&self) -> bool {
-        (0.0..=105.0).contains(&self.x_meters)
-            && (0.0..=68.0).contains(&self.y_meters)
+        (0.0..=105.0).contains(&self.x_meters) && (0.0..=68.0).contains(&self.y_meters)
     }
 }
 

@@ -71,15 +71,33 @@ impl Default for PlayerAttributes {
 
 impl PlayerAttributes {
     pub fn is_valid(&self) -> bool {
-        self.ratings().iter().all(|rating| (1..=20).contains(rating))
+        self.ratings()
+            .iter()
+            .all(|rating| (1..=20).contains(rating))
     }
 
     pub fn ratings(&self) -> [u8; 20] {
         [
-            self.passing, self.technique, self.first_touch, self.dribbling, self.finishing,
-            self.long_shots, self.tackling, self.marking, self.positioning, self.vision,
-            self.decisions, self.composure, self.pace, self.acceleration, self.stamina,
-            self.strength, self.jumping, self.goalkeeping, self.handling, self.reflexes,
+            self.passing,
+            self.technique,
+            self.first_touch,
+            self.dribbling,
+            self.finishing,
+            self.long_shots,
+            self.tackling,
+            self.marking,
+            self.positioning,
+            self.vision,
+            self.decisions,
+            self.composure,
+            self.pace,
+            self.acceleration,
+            self.stamina,
+            self.strength,
+            self.jumping,
+            self.goalkeeping,
+            self.handling,
+            self.reflexes,
         ]
     }
 }
@@ -103,10 +121,16 @@ impl Player {
             return Err(format!("invalid shirt number for {}", self.name));
         }
         if self.condition > 100 {
-            return Err(format!("condition must be between 0 and 100 for {}", self.name));
+            return Err(format!(
+                "condition must be between 0 and 100 for {}",
+                self.name
+            ));
         }
         if !self.attributes.is_valid() {
-            return Err(format!("attributes must be between 1 and 20 for {}", self.name));
+            return Err(format!(
+                "attributes must be between 1 and 20 for {}",
+                self.name
+            ));
         }
         Ok(())
     }
@@ -233,10 +257,16 @@ impl Team {
 
         let starters: HashSet<PlayerId> = self.starting_xi.iter().copied().collect();
         if self.starting_xi.len() != 11 || starters.len() != 11 {
-            return Err(format!("{} must have exactly eleven unique starters", self.name));
+            return Err(format!(
+                "{} must have exactly eleven unique starters",
+                self.name
+            ));
         }
         if starters.iter().any(|id| !player_ids.contains(id)) {
-            return Err(format!("{} starting eleven contains a player outside the squad", self.name));
+            return Err(format!(
+                "{} starting eleven contains a player outside the squad",
+                self.name
+            ));
         }
 
         let goalkeeper_count = self
@@ -246,7 +276,10 @@ impl Team {
             .filter(|player| player.position == PlayerPosition::Goalkeeper)
             .count();
         if goalkeeper_count != 1 {
-            return Err(format!("{} starting eleven must contain exactly one goalkeeper", self.name));
+            return Err(format!(
+                "{} starting eleven must contain exactly one goalkeeper",
+                self.name
+            ));
         }
 
         self.tactics.validate()

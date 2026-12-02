@@ -50,9 +50,15 @@ impl Display for SessionError {
         match self {
             Self::InvalidState(message) => formatter.write_str(message),
             Self::UnknownTeam => formatter.write_str("event refers to a team outside this match"),
-            Self::PlayerNotInTeam => formatter.write_str("event player does not belong to the event team"),
-            Self::GoalRequiresTeam => formatter.write_str("a goal event must identify the scoring team"),
-            Self::PositionOutsidePitch => formatter.write_str("event coordinates must be inside the pitch"),
+            Self::PlayerNotInTeam => {
+                formatter.write_str("event player does not belong to the event team")
+            }
+            Self::GoalRequiresTeam => {
+                formatter.write_str("a goal event must identify the scoring team")
+            }
+            Self::PositionOutsidePitch => {
+                formatter.write_str("event coordinates must be inside the pitch")
+            }
         }
     }
 }
@@ -82,7 +88,9 @@ impl MatchSession {
         home_team.validate().map_err(MatchSetupError)?;
         away_team.validate().map_err(MatchSetupError)?;
         if home_team.id == away_team.id {
-            return Err(MatchSetupError("home and away teams must have different ids".to_owned()));
+            return Err(MatchSetupError(
+                "home and away teams must have different ids".to_owned(),
+            ));
         }
 
         Ok(Self {
@@ -139,21 +147,39 @@ impl MatchSession {
 
     pub fn start(&mut self) -> Result<(), SessionError> {
         if self.status != MatchStatus::Scheduled {
-            return Err(SessionError::InvalidState("only a scheduled match can start"));
+            return Err(SessionError::InvalidState(
+                "only a scheduled match can start",
+            ));
         }
         self.status = MatchStatus::Live;
         self.clock.period = MatchPeriod::FirstHalf;
-        self.record_event(EventType::KickOff, Some(self.home_team.id), None, None, None, None)?;
+        self.record_event(
+            EventType::KickOff,
+            Some(self.home_team.id),
+            None,
+            None,
+            None,
+            None,
+        )?;
         Ok(())
     }
 
     pub fn resume_second_half(&mut self) -> Result<(), SessionError> {
         if self.status != MatchStatus::HalfTime {
-            return Err(SessionError::InvalidState("match must be at half-time to resume"));
+            return Err(SessionError::InvalidState(
+                "match must be at half-time to resume",
+            ));
         }
         self.status = MatchStatus::Live;
         self.clock.period = MatchPeriod::SecondHalf;
-        self.record_event(EventType::KickOff, Some(self.away_team.id), None, None, None, None)?;
+        self.record_event(
+            EventType::KickOff,
+            Some(self.away_team.id),
+            None,
+            None,
+            None,
+            None,
+        )?;
         Ok(())
     }
 
@@ -181,7 +207,11 @@ impl MatchSession {
                     self.clock.period = MatchPeriod::FullTime;
                 }
             }
-            _ => return Err(SessionError::InvalidState("match clock cannot advance in this period")),
+            _ => {
+                return Err(SessionError::InvalidState(
+                    "match clock cannot advance in this period",
+                ))
+            }
         }
         Ok(())
     }
@@ -196,7 +226,9 @@ impl MatchSession {
         target_position: Option<Coordinates>,
     ) -> Result<u64, SessionError> {
         if self.status != MatchStatus::Live {
-            return Err(SessionError::InvalidState("events can only be recorded during live play"));
+            return Err(SessionError::InvalidState(
+                "events can only be recorded during live play",
+            ));
         }
 
         if let Some(team_id) = team_id {
@@ -265,9 +297,7 @@ impl MatchSession {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::model::{
-        Player, PlayerAttributes, PlayerPosition, Tactics,
-    };
+    use crate::domain::model::{Player, PlayerAttributes, PlayerPosition, Tactics};
 
     fn sample_team(id: TeamId, offset: u16, name: &str) -> Team {
         let positions = [
