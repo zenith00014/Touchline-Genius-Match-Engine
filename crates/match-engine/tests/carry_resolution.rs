@@ -336,3 +336,21 @@ fn assert_position_in_bounds(position: Coordinates) {
     assert!((0.0..=105.0).contains(&position.x_meters));
     assert!((0.0..=68.0).contains(&position.y_meters));
 }
+
+
+#[test]
+fn defender_at_challenge_distance_boundary_is_engaged() {
+    let carrier = player(1, 5);
+    let defender = player(2, 10);
+    let mut input = base_input(&carrier);
+    input.defender = Some(DefenderInput {
+        player: &defender,
+        position: Coordinates { x_meters: 23.0, y_meters: 30.0 },
+        pressure: 0.2,
+    });
+    input.control_roll = 0.0;
+
+    let result = resolve_carry(input).unwrap();
+    assert_eq!(result.outcome, CarryOutcome::DribbledPast);
+    assert!(result.success_probability < 1.0);
+}
