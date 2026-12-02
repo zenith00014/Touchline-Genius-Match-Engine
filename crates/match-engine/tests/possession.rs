@@ -573,8 +573,16 @@ fn every_pair_of_possession_phases_is_a_supported_transition() {
                 .unwrap();
 
             assert_eq!(possession.phase(), phase_after);
-            assert_eq!(possession.validate(&teams), Ok(()), "{phase_before:?} -> {phase_after:?}");
-            let initial_change = if phase_before == PossessionPhase::None { 0 } else { 1 };
+            assert_eq!(
+                possession.validate(&teams),
+                Ok(()),
+                "{phase_before:?} -> {phase_after:?}"
+            );
+            let initial_change = if phase_before == PossessionPhase::None {
+                0
+            } else {
+                1
+            };
             let requested_change = if phase_before != phase_after
                 || (phase_before == PossessionPhase::Controlled
                     && phase_after == PossessionPhase::Controlled)
@@ -840,7 +848,6 @@ fn time_overflow_during_controlled_possession_is_atomic() {
     assert_eq!(possession, before);
     assert!(possession.validate(&teams).is_ok());
 }
-
 
 #[test]
 fn every_uncontrolled_phase_rejects_any_owner_combination() {
