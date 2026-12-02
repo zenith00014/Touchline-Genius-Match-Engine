@@ -364,3 +364,165 @@ fn passer_attributes_improve_pass_accuracy() {
     assert_eq!(stronger_result.accuracy_percent, 75);
     assert!(stronger_result.accuracy_percent > weaker_result.accuracy_percent);
 }
+
+
+#[test]
+fn exact_fifteen_and_thirty_metre_boundaries_use_expected_bands() {
+    let passer = player_with_rating(10);
+    let fifteen = resolve_pass(attempt(
+        &passer,
+        Coordinates {
+            x_meters: 35.0,
+            y_meters: 20.0,
+        },
+        PassTrajectory::Ground,
+        0,
+        0,
+    ))
+    .unwrap();
+    let thirty = resolve_pass(attempt(
+        &passer,
+        Coordinates {
+            x_meters: 50.0,
+            y_meters: 20.0,
+        },
+        PassTrajectory::Ground,
+        0,
+        0,
+    ))
+    .unwrap();
+
+    assert_eq!(fifteen.distance_meters, 15.0);
+    assert_eq!(fifteen.length, PassLength::Short);
+    assert_eq!(fifteen.accuracy_percent, 50);
+    assert_eq!(thirty.distance_meters, 30.0);
+    assert_eq!(thirty.length, PassLength::Medium);
+    assert_eq!(thirty.accuracy_percent, 44);
+}
+
+#[test]
+fn maximum_pressure_applies_full_pressure_penalty() {
+    let passer = player_with_rating(10);
+    let result = resolve_pass(attempt(
+        &passer,
+        Coordinates {
+            x_meters: 30.0,
+            y_meters: 20.0,
+        },
+        PassTrajectory::Ground,
+        100,
+        24,
+    ))
+    .unwrap();
+
+    assert_eq!(result.accuracy_percent, 25);
+    assert_eq!(result.outcome, PassOutcome::Completed);
+}
+
+#[test]
+fn minimum_and_maximum_valid_attribute_ratings_are_handled() {
+    let minimum = player_with_rating(1);
+    let maximum = player_with_rating(20);
+    let target = Coordinates {
+        x_meters: 30.0,
+        y_meters: 20.0,
+    };
+
+    let minimum_result = resolve_pass(attempt(
+        &minimum,
+        target,
+        PassTrajectory::Ground,
+        0,
+        4,
+    ))
+    .unwrap();
+    let maximum_result = resolve_pass(attempt(
+        &maximum,
+        target,
+        PassTrajectory::Ground,
+        0,
+        99,
+    ))
+    .unwrap();
+
+    assert_eq!(minimum_result.accuracy_percent, 5);
+    assert_eq!(minimum_result.outcome, PassOutcome::Completed);
+    assert_eq!(maximum_result.accuracy_percent, 100);
+    assert_eq!(maximum_result.outcome, PassOutcome::Completed);
+}
+
+#[test]
+fn resolution_roll_threshold_is_exclusive_and_deterministic() {
+    let passer = player_with_rating(10);
+    let target = Coordinates {
+        x_meters: 30.0,
+        y_meters: 20.0,
+    };
+
+    let below = resolve_pass(attempt(
+        &passer,
+        target,
+        PassTrajectory::Ground,
+        0,
+        49,
+    ))
+    .unwrap();
+    let at = resolve_pass(attempt(
+        &passer,
+        target,
+        PassTrajectory::Ground,
+        0,
+        50,
+    ))
+    .unwrap();
+    let above = resolve_pass(attempt(
+        &passer,
+        target,
+        PassTrajectory::Ground,
+        0,
+        51,
+    ))
+    .unwrap();
+
+    assert_eq!(below.accuracy_percent, 50);
+    assert_eq!(below.outcome, PassOutcome::Completed);
+    assert_eq!(at.outcome, PassOutcome::Intercepted);
+    assert_eq!(above.outcome, PassOutcome::Intercepted);
+}
+
+#[test]
+fn non_finite_origin_and_target_coordinates_are_rejected() {
+    let passer = player_with_rating(10);
+    let target = Coordinates {
+        x_meters: 30.0,
+        y_meters: 20.0,
+    };
+
+    let mut nan_origin = attempt(&passer, target, PassTrajectory::Ground, 0, 0);
+    nan_origin.origin.x_meters = f32::NAN;
+    assert_eq!(
+        resolve_pass(nan_origin).unwrap_err(),
+        PassError::NonFiniteOrigin
+    );
+
+    let mut infinite_origin = attempt(&passer, target, PassTrajectory::Ground, 0, 0);
+    infinite_origin.origin.y_meters = f32::INFINITY;
+    assert_eq!(
+        resolve_pass(infinite_origin).unwrap_err(),
+        PassError::NonFiniteOrigin
+    );
+
+    let mut nan_target = attempt(&passer, target, PassTrajectory::Ground, 0, 0);
+    nan_target.target.y_meters = f32::NAN;
+    assert_eq!(
+        resolve_pass(nan_target).unwrap_err(),
+        PassError::NonFiniteTarget
+    );
+
+    let mut infinite_target = attempt(&passer, target, PassTrajectory::Ground, 0, 0);
+    infinite_target.target.x_meters = f32::NEG_INFINITY;
+    assert_eq!(
+        resolve_pass(infinite_target).unwrap_err(),
+        PassError::NonFiniteTarget
+    );
+}
