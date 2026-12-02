@@ -221,7 +221,7 @@ impl Possession {
                     .count();
 
                 if player_count_in_team != 1 || player_owner_count != 1 {
-                    return Err("controlling player must belong uniquely to the controlling team".to_owned());
+                    return Err("player must belong uniquely to the controlling team".to_owned());
                 }
             }
             PossessionPhase::Contested | PossessionPhase::Loose | PossessionPhase::None => {
