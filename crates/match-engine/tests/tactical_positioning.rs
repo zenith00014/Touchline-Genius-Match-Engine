@@ -309,7 +309,6 @@ fn invalid_tactical_settings_are_rejected() {
     .is_err());
 }
 
-
 fn players_in_lateral_order(
     targets: &[TargetPosition],
     line: PositioningLine,
