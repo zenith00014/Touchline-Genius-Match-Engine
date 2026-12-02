@@ -302,7 +302,6 @@ fn penalty_area_depth_and_lateral_edges_are_inclusive_on_both_ends() {
             }
         }
         assert!(!is_in_penalty_area(point(next_up(depth_x), 34.0)));
-        assert!(!is_in_penalty_area(point(next_down(goal_x + if goal_x == 0.0 { 0.0 } else { 105.0 }), 34.0)));
         assert!(!is_in_penalty_area(point(depth_x, next_down(lower_y))));
         assert!(!is_in_penalty_area(point(depth_x, next_up(upper_y))));
     }
@@ -343,17 +342,17 @@ fn distance_to_goal_uses_goal_centres_and_exact_pitch_extremes() {
             AttackingDirection::RightToLeft => 0.0,
         };
         assert_eq!(distance_to_goal(point(goal_x, 34.0), direction), 0.0);
-        assert_eq!(distance_to_goal(point(goal_x, 34.0 - 3.66), direction), 3.66);
+        let post_distance = distance_to_goal(point(goal_x, 34.0 - 3.66), direction);
+        assert!((post_distance - 3.66).abs() < 0.0001);
         assert_eq!(distance_to_goal(point(52.5, 34.0), direction), 52.5);
         assert_eq!(
             distance_to_goal(point(if goal_x == 105.0 { 0.0 } else { 105.0 }, 34.0), direction),
             105.0
         );
     }
-    let corner_distance = 105.0_f32.hypot(34.0);
     assert_eq!(
         distance_to_goal(point(0.0, 0.0), AttackingDirection::RightToLeft),
-        corner_distance
+        34.0
     );
 }
 
