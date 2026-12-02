@@ -814,3 +814,55 @@ fn every_numeric_tactical_setting_accepts_one_to_twenty_only() {
         .is_err());
     }
 }
+
+
+#[test]
+fn goalkeeper_longitudinal_target_tracks_phase_mentality_and_defensive_line() {
+    for direction in [
+        AttackingDirection::LeftToRight,
+        AttackingDirection::RightToLeft,
+    ] {
+        let goalkeeper_x = |team: &Team, phase| {
+            generate_target_positions(team, phase, direction)
+                .unwrap()
+                .into_iter()
+                .find(|target| target.line == PositioningLine::Goalkeeper)
+                .unwrap()
+                .position
+                .x_meters
+        };
+
+        let balanced = default_team();
+        let attacking = goalkeeper_x(&balanced, TacticalPhase::Attacking);
+        let defensive = goalkeeper_x(&balanced, TacticalPhase::Defensive);
+
+        let mut cautious = default_team();
+        cautious.tactics.mentality = Mentality::VeryCautious;
+        let mut aggressive = default_team();
+        aggressive.tactics.mentality = Mentality::VeryAttacking;
+
+        let cautious_x = goalkeeper_x(&cautious, TacticalPhase::Attacking);
+        let aggressive_x = goalkeeper_x(&aggressive, TacticalPhase::Attacking);
+
+        let mut deep_line = default_team();
+        deep_line.tactics.defensive_line = 1;
+        let mut high_line = default_team();
+        high_line.tactics.defensive_line = 20;
+
+        let deep_x = goalkeeper_x(&deep_line, TacticalPhase::Attacking);
+        let high_x = goalkeeper_x(&high_line, TacticalPhase::Attacking);
+
+        match direction {
+            AttackingDirection::LeftToRight => {
+                assert!(attacking > defensive);
+                assert!(aggressive_x > cautious_x);
+                assert!(high_x > deep_x);
+            }
+            AttackingDirection::RightToLeft => {
+                assert!(attacking < defensive);
+                assert!(aggressive_x < cautious_x);
+                assert!(high_x < deep_x);
+            }
+        }
+    }
+}
