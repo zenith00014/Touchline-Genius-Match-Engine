@@ -383,3 +383,181 @@ fn attacking_progress_is_bounded_and_directionally_mirrored_at_edges() {
         assert!((0.0..=105.0).contains(&forward));
     }
 }
+
+
+fn next_up(value: f32) -> f32 {
+    f32::from_bits(value.to_bits() + 1)
+}
+
+fn next_down(value: f32) -> f32 {
+    f32::from_bits(value.to_bits() - 1)
+}
+
+#[test]
+fn validates_each_edge_just_inside_and_just_outside() {
+    let mid_x = PITCH_LENGTH_METERS / 2.0;
+    let mid_y = PITCH_WIDTH_METERS / 2.0;
+    let cases = [
+        (point(0.0, mid_y), true, "left edge"),
+        (point(PITCH_LENGTH_METERS, mid_y), true, "right edge"),
+        (point(mid_x, 0.0), true, "bottom edge"),
+        (point(mid_x, PITCH_WIDTH_METERS), true, "top edge"),
+        (point(next_up(0.0), mid_y), true, "inside left"),
+        (point(next_down(PITCH_LENGTH_METERS), mid_y), true, "inside right"),
+        (point(mid_x, next_up(0.0)), true, "inside bottom"),
+        (point(mid_x, next_down(PITCH_WIDTH_METERS)), true, "inside top"),
+        (point(next_down(0.0), mid_y), false, "outside left"),
+        (point(next_up(PITCH_LENGTH_METERS), mid_y), false, "outside right"),
+        (point(mid_x, next_down(0.0)), false, "outside bottom"),
+        (point(mid_x, next_up(PITCH_WIDTH_METERS)), false, "outside top"),
+    ];
+    for (coordinate, expected, label) in cases {
+        assert_eq!(is_valid_coordinate(coordinate), expected, "{label}");
+    }
+}
+
+#[test]
+fn rejects_negative_non_finite_and_extreme_finite_coordinates() {
+    let invalid = [
+        point(-1.0, 0.0),
+        point(0.0, -1.0),
+        point(f32::NAN, 34.0),
+        point(52.5, f32::NAN),
+        point(f32::INFINITY, 34.0),
+        point(52.5, f32::NEG_INFINITY),
+        point(f32::NEG_INFINITY, f32::INFINITY),
+        point(f32::MAX, 34.0),
+        point(52.5, f32::MAX),
+        point(-f32::MAX, -f32::MAX),
+    ];
+    for coordinate in invalid {
+        assert!(!is_valid_coordinate(coordinate), "accepted {coordinate:?}");
+        assert!(zone_at(coordinate).is_none());
+        assert!(!is_in_penalty_area(coordinate));
+        assert!(!is_in_goal_area(coordinate));
+        assert!(attacking_progress(coordinate, AttackingDirection::LeftToRight).is_none());
+    }
+}
+
+#[test]
+fn zone_dividing_lines_are_stable_on_both_sides() {
+    for (boundary, lower, upper) in [
+        (35.0, PitchThird::Defensive, PitchThird::Middle),
+        (70.0, PitchThird::Middle, PitchThird::Attacking),
+    ] {
+        assert_eq!(zone_at(point(next_down(boundary), 34.0)).unwrap().third, lower);
+        assert_eq!(zone_at(point(boundary, 34.0)).unwrap().third, upper);
+        assert_eq!(zone_at(point(next_up(boundary), 34.0)).unwrap().third, upper);
+    }
+    for (boundary, lower, upper) in [
+        (68.0 / 3.0, PitchLane::Bottom, PitchLane::Centre),
+        (136.0 / 3.0, PitchLane::Centre, PitchLane::Top),
+    ] {
+        assert_eq!(zone_at(point(52.5, next_down(boundary))).unwrap().lane, lower);
+        assert_eq!(zone_at(point(52.5, boundary)).unwrap().lane, upper);
+        assert_eq!(zone_at(point(52.5, next_up(boundary))).unwrap().lane, upper);
+    }
+}
+
+#[test]
+fn goal_area_includes_exact_depth_and_lateral_boundaries_only() {
+    let half_width = 18.32_f32 / 2.0;
+    let lower = 34.0 - half_width;
+    let upper = 34.0 + half_width;
+    for (x, outside_x) in [(5.5, next_up(5.5)), (99.5, next_down(99.5))] {
+        assert!(is_in_goal_area(point(x, lower)));
+        assert!(is_in_goal_area(point(x, upper)));
+        assert!(!is_in_goal_area(point(x, next_down(lower))));
+        assert!(!is_in_goal_area(point(x, next_up(upper))));
+        assert!(!is_in_goal_area(point(outside_x, 34.0)));
+    }
+}
+
+#[test]
+fn penalty_area_includes_exact_depth_and_lateral_boundaries_only() {
+    let half_width = 40.32_f32 / 2.0;
+    let lower = 34.0 - half_width;
+    let upper = 34.0 + half_width;
+    for (x, outside_x) in [(16.5, next_up(16.5)), (88.5, next_down(88.5))] {
+        assert!(is_in_penalty_area(point(x, lower)));
+        assert!(is_in_penalty_area(point(x, upper)));
+        assert!(!is_in_penalty_area(point(x, next_down(lower))));
+        assert!(!is_in_penalty_area(point(x, next_up(upper))));
+        assert!(!is_in_penalty_area(point(outside_x, 34.0)));
+    }
+}
+
+#[test]
+fn goal_distance_is_exact_at_centres_and_symmetric_for_both_ends() {
+    assert_eq!(
+        distance_to_goal(point(105.0, 34.0), AttackingDirection::LeftToRight),
+        0.0
+    );
+    assert_eq!(
+        distance_to_goal(point(0.0, 34.0), AttackingDirection::RightToLeft),
+        0.0
+    );
+    assert_eq!(
+        distance_to_goal(point(94.0, 34.0), AttackingDirection::LeftToRight),
+        11.0
+    );
+    assert_eq!(
+        distance_to_goal(point(11.0, 34.0), AttackingDirection::RightToLeft),
+        11.0
+    );
+    let diagonal = distance_to_goal(point(94.0, 37.0), AttackingDirection::LeftToRight);
+    assert!((diagonal - 130.0_f32.sqrt()).abs() < 1e-5);
+    assert_eq!(
+        distance_to_goal(point(20.0, 34.0), AttackingDirection::LeftToRight),
+        distance_to_goal(point(85.0, 34.0), AttackingDirection::RightToLeft)
+    );
+}
+
+#[test]
+fn distance_is_symmetric_zero_safe_and_correct_at_pitch_extremes() {
+    let a = point(0.0, 0.0);
+    let b = point(105.0, 68.0);
+    assert_eq!(distance_between(a, a), 0.0);
+    assert_eq!(distance_between(a, b), distance_between(b, a));
+    assert!((distance_between(a, b) - 105.0_f32.hypot(68.0)).abs() < 1e-5);
+    assert_eq!(distance_between(point(1.0, 1.0), point(1.0, 1.0)), 0.0);
+    assert_eq!(distance_between(point(0.0, 0.0), point(3.0, 4.0)), 5.0);
+}
+
+#[test]
+fn geometric_distance_helpers_explicitly_accept_out_of_pitch_points() {
+    // These helpers measure geometry, not gameplay-coordinate validity.
+    // The finite result is intentional; callers needing on-pitch input validate
+    // separately with is_valid_coordinate.
+    let outside = point(-3.0, 34.0);
+    assert!(!is_valid_coordinate(outside));
+    assert_eq!(distance_between(outside, point(0.0, 34.0)), 3.0);
+    assert_eq!(
+        distance_to_goal(outside, AttackingDirection::RightToLeft),
+        3.0
+    );
+    assert!(distance_between(point(f32::NAN, 0.0), point(0.0, 0.0)).is_nan());
+    assert!(distance_to_goal(point(f32::INFINITY, 0.0), AttackingDirection::LeftToRight).is_infinite());
+}
+
+#[test]
+fn attacking_progress_has_goal_line_bounds_and_ignores_lateral_position() {
+    for y in [0.0, 34.0, 68.0] {
+        assert_eq!(
+            attacking_progress(point(0.0, y), AttackingDirection::LeftToRight),
+            Some(0.0)
+        );
+        assert_eq!(
+            attacking_progress(point(105.0, y), AttackingDirection::LeftToRight),
+            Some(105.0)
+        );
+        assert_eq!(
+            attacking_progress(point(105.0, y), AttackingDirection::RightToLeft),
+            Some(0.0)
+        );
+        assert_eq!(
+            attacking_progress(point(0.0, y), AttackingDirection::RightToLeft),
+            Some(105.0)
+        );
+    }
+}
