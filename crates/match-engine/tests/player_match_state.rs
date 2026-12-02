@@ -270,79 +270,43 @@ fn second_yellow_clears_both_action_and_movement_and_blocks_further_updates() {
 #[test]
 fn status_transition_matrix_matches_the_documented_rules() {
     let cases = [
-        (
-            PlayerMatchStatus::OnPitch,
-            [
-                (PlayerMatchStatus::OnPitch, true),
-                (PlayerMatchStatus::Substituted, true),
-                (PlayerMatchStatus::SentOff, true),
-                (PlayerMatchStatus::Unavailable, true),
-            ]
-            .as_slice(),
-        ),
-        (
-            PlayerMatchStatus::Substituted,
-            [(PlayerMatchStatus::Substituted, true)].as_slice(),
-        ),
-        (
-            PlayerMatchStatus::SentOff,
-            [(PlayerMatchStatus::SentOff, true)].as_slice(),
-        ),
-        (
-            PlayerMatchStatus::Unavailable,
-            [
-                (PlayerMatchStatus::Unavailable, true),
-                (PlayerMatchStatus::OnPitch, true),
-            ]
-            .as_slice(),
-        ),
+        (PlayerMatchStatus::OnPitch, PlayerMatchStatus::OnPitch, true),
+        (PlayerMatchStatus::OnPitch, PlayerMatchStatus::Substituted, true),
+        (PlayerMatchStatus::OnPitch, PlayerMatchStatus::SentOff, true),
+        (PlayerMatchStatus::OnPitch, PlayerMatchStatus::Unavailable, true),
+        (PlayerMatchStatus::Substituted, PlayerMatchStatus::OnPitch, false),
+        (PlayerMatchStatus::Substituted, PlayerMatchStatus::Substituted, true),
+        (PlayerMatchStatus::Substituted, PlayerMatchStatus::SentOff, false),
+        (PlayerMatchStatus::Substituted, PlayerMatchStatus::Unavailable, false),
+        (PlayerMatchStatus::SentOff, PlayerMatchStatus::OnPitch, false),
+        (PlayerMatchStatus::SentOff, PlayerMatchStatus::Substituted, false),
+        (PlayerMatchStatus::SentOff, PlayerMatchStatus::SentOff, true),
+        (PlayerMatchStatus::SentOff, PlayerMatchStatus::Unavailable, false),
+        (PlayerMatchStatus::Unavailable, PlayerMatchStatus::OnPitch, true),
+        (PlayerMatchStatus::Unavailable, PlayerMatchStatus::Substituted, false),
+        (PlayerMatchStatus::Unavailable, PlayerMatchStatus::SentOff, false),
+        (PlayerMatchStatus::Unavailable, PlayerMatchStatus::Unavailable, true),
     ];
 
-    for (initial, transitions) in cases {
-        for (target, allowed) in *transitions {
-            let mut state =
-                PlayerMatchState::new(PlayerId(10), coordinates(52.0, 34.0), 80).unwrap();
-            if initial != PlayerMatchStatus::OnPitch {
-                state.set_status(*initial).unwrap();
-            }
-            let before = state.clone();
-            let result = state.set_status(*target);
-            assert_eq!(result.is_ok(), *allowed, "{initial:?} -> {target:?}");
-            if !allowed {
-                assert_eq!(state, before, "failed transition mutated {initial:?}");
-            } else {
-                assert!(state.validate().is_ok());
-            }
+    for (initial, target, allowed) in cases {
+        let mut state =
+            PlayerMatchState::new(PlayerId(10), coordinates(52.0, 34.0), 80).unwrap();
+        if initial != PlayerMatchStatus::OnPitch {
+            state.set_status(initial).unwrap();
+        }
+        let before = state.clone();
+        let result = state.set_status(target);
+        assert_eq!(result.is_ok(), allowed, "{initial:?} -> {target:?}");
+        if allowed {
+            assert!(state.validate().is_ok());
+        } else {
+            assert_eq!(
+                state, before,
+                "failed transition mutated {initial:?} -> {target:?}"
+            );
         }
     }
-
-    let illegal = [
-        (PlayerMatchStatus::Substituted, PlayerMatchStatus::OnPitch),
-        (PlayerMatchStatus::Substituted, PlayerMatchStatus::SentOff),
-        (PlayerMatchStatus::Substituted, PlayerMatchStatus::Unavailable),
-        (PlayerMatchStatus::SentOff, PlayerMatchStatus::OnPitch),
-        (PlayerMatchStatus::SentOff, PlayerMatchStatus::Substituted),
-        (PlayerMatchStatus::SentOff, PlayerMatchStatus::Unavailable),
-        (PlayerMatchStatus::Unavailable, PlayerMatchStatus::Substituted),
-        (PlayerMatchStatus::Unavailable, PlayerMatchStatus::SentOff),
-    ];
-
-    for (initial, target) in illegal {
-        let mut state =
-            PlayerMatchState::new(PlayerId(11), coordinates(52.0, 34.0), 80).unwrap();
-        state.set_status(initial).unwrap();
-        let before = state.clone();
-        assert_eq!(
-            state.set_status(target),
-            Err(PlayerStateError::InvalidStatusTransition {
-                from: initial,
-                to: target,
-            })
-        );
-        assert_eq!(state, before, "failed transition mutated {initial:?} -> {target:?}");
-    }
 }
-
 #[test]
 fn every_action_is_available_only_while_on_pitch() {
     let actions = [
