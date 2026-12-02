@@ -163,7 +163,11 @@ pub fn calculate_shot_geometry(
 
     let cross_product = left_post_x * right_post_y - left_post_y * right_post_x;
     let dot_product = left_post_x * right_post_x + left_post_y * right_post_y;
-    let angle_degrees = cross_product.atan2(dot_product).abs().to_degrees();
+    let angle_degrees = cross_product
+        .atan2(dot_product)
+        .abs()
+        .to_degrees()
+        .clamp(0.0, 180.0);
 
     Ok(ShotGeometry {
         distance_to_goal_meters,
