@@ -21,7 +21,7 @@ fn team(team_id: u8, player_ids: &[u16]) -> Team {
         .map(|(index, player_id)| Player {
             id: PlayerId(*player_id),
             name: format!("Player {player_id}"),
-            shirt_number: (index + 1) as u8,
+            shirt_number: u8::try_from(index + 1).unwrap_or(u8::MAX),
             position: if index == 0 {
                 PlayerPosition::Goalkeeper
             } else {
