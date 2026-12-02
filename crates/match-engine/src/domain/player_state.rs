@@ -65,6 +65,11 @@ pub enum PlayerStateError {
     InvalidMovementDirection,
     InvalidCondition(u8),
     InvalidYellowCardCount(u8),
+    InvalidDisciplinaryState {
+        yellow_cards: u8,
+        status: PlayerMatchStatus,
+    },
+    InvalidPlayer(String),
     PlayerNotOnPitch,
     InvalidStatusTransition {
         from: PlayerMatchStatus,
@@ -88,6 +93,16 @@ impl Display for PlayerStateError {
             Self::InvalidYellowCardCount(count) => {
                 write!(formatter, "yellow card count cannot exceed two, got {count}")
             }
+            Self::InvalidDisciplinaryState {
+                yellow_cards,
+                status,
+            } => write!(
+                formatter,
+                "a player with two yellow cards must be sent off (got {yellow_cards} cards and status {status:?})"
+            ),
+            Self::InvalidPlayer(reason) => {
+                write!(formatter, "cannot create match state from invalid player: {reason}")
+            }
             Self::PlayerNotOnPitch => {
                 formatter.write_str("player must be on the pitch to perform this operation")
             }
@@ -104,6 +119,11 @@ impl Error for PlayerStateError {}
 ///
 /// Position coordinates are measured in metres on the existing 105m × 68m pitch.
 /// Condition is a percentage in the inclusive range `0..=100`.
+///
+/// Substituted and sent-off players cannot return to the pitch. An unavailable
+/// player may return. Any transition away from `OnPitch` clears action and
+/// movement. Two yellow cards require `SentOff`; a direct dismissal may have
+/// zero or one recorded yellow card.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PlayerMatchState {
     player_id: PlayerId,
@@ -140,6 +160,9 @@ impl PlayerMatchState {
         player: &Player,
         position: Coordinates,
     ) -> Result<Self, PlayerStateError> {
+        player
+            .validate()
+            .map_err(PlayerStateError::InvalidPlayer)?;
         Self::new(player.id, position, player.condition)
     }
 
@@ -188,6 +211,12 @@ impl PlayerMatchState {
         }
         if self.yellow_cards > 2 {
             return Err(PlayerStateError::InvalidYellowCardCount(self.yellow_cards));
+        }
+        if self.yellow_cards == 2 && self.status != PlayerMatchStatus::SentOff {
+            return Err(PlayerStateError::InvalidDisciplinaryState {
+                yellow_cards: self.yellow_cards,
+                status: self.status,
+            });
         }
         if !self.is_on_pitch()
             && (self.action != PlayerActionState::Idle
@@ -244,6 +273,8 @@ impl PlayerMatchState {
 
     /// Applies an allowed availability transition. Leaving the pitch clears active movement/action.
     /// Substituted and sent-off players cannot return; an unavailable player may return to play.
+    /// Setting `SentOff` directly represents a red-card dismissal and does not
+    /// increment the yellow-card count.
     pub fn set_status(&mut self, status: PlayerMatchStatus) -> Result<(), PlayerStateError> {
         self.validate()?;
         if status == self.status {
