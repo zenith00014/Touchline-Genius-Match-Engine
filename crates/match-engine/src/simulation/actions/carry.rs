@@ -10,6 +10,8 @@ use crate::domain::model::Player;
 const PITCH_LENGTH_METERS: f32 = 105.0;
 const PITCH_WIDTH_METERS: f32 = 68.0;
 const MAX_DURATION_SECONDS: f32 = 30.0;
+/// A defender challenges only when within this distance of the carrier's start position.
+const MAX_CHALLENGE_DISTANCE_METERS: f32 = 3.0;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CarryStyle {
@@ -114,15 +116,24 @@ impl CarryInput<'_> {
 /// The carrier's pace and acceleration determine the movement speed; condition
 /// scales that speed. Sprinting increases speed but reduces close control.
 /// A defender's tackling, strength, and supplied pressure reduce the success
-/// probability. The two explicit rolls make every outcome reproducible.
+/// probability. Only a defender within 3m of the carrier's starting position
+/// participates in the challenge; farther defenders are treated as absent.
+/// The two explicit rolls make every outcome reproducible. All output positions
+/// remain within the pitch because validated endpoints are interpolated and
+/// any loose-ball point is the midpoint of two validated pitch positions.
 pub fn resolve_carry(input: CarryInput<'_>) -> Result<CarryResult, CarryError> {
     input.validate()?;
 
-    let defender = input.defender;
-    let probability = defender.map_or(1.0, |opponent| {
+    // A supplied defender is considered engaged only within three metres of
+    // the carrier at the start of the action. More distant defenders cannot
+    // win the ball in this isolated action resolver.
+    let engaged_defender = input.defender.filter(|opponent| {
+        distance(input.start_position, opponent.position) <= MAX_CHALLENGE_DISTANCE_METERS
+    });
+    let probability = engaged_defender.map_or(1.0, |opponent| {
         dribble_success_probability(input.carrier, opponent, input.style)
     });
-    let outcome = match defender {
+    let outcome = match engaged_defender {
         None => CarryOutcome::Retained,
         Some(_) if input.control_roll < probability => CarryOutcome::DribbledPast,
         Some(_) if input.contest_roll < 0.75 => CarryOutcome::Dispossessed,
@@ -152,11 +163,12 @@ pub fn resolve_carry(input: CarryInput<'_>) -> Result<CarryResult, CarryError> {
 
     let ball_position = match outcome {
         CarryOutcome::Retained | CarryOutcome::DribbledPast => player_position,
-        CarryOutcome::Dispossessed => defender.expect("dispossession requires a defender").position,
-        CarryOutcome::LooseBall => midpoint(
-            player_position,
-            defender.expect("loose-ball outcome requires a defender").position,
-        ),
+        CarryOutcome::Dispossessed => engaged_defender
+            .map(|opponent| opponent.position)
+            .unwrap_or(player_position),
+        CarryOutcome::LooseBall => engaged_defender
+            .map(|opponent| midpoint(player_position, opponent.position))
+            .unwrap_or(player_position),
     };
 
     Ok(CarryResult {
