@@ -265,3 +265,267 @@ fn second_yellow_clears_both_action_and_movement_and_blocks_further_updates() {
         Err(PlayerStateError::PlayerNotOnPitch)
     );
 }
+
+
+#[test]
+fn status_transition_matrix_matches_the_documented_rules() {
+    let cases = [
+        (
+            PlayerMatchStatus::OnPitch,
+            [
+                (PlayerMatchStatus::OnPitch, true),
+                (PlayerMatchStatus::Substituted, true),
+                (PlayerMatchStatus::SentOff, true),
+                (PlayerMatchStatus::Unavailable, true),
+            ]
+            .as_slice(),
+        ),
+        (
+            PlayerMatchStatus::Substituted,
+            [(PlayerMatchStatus::Substituted, true)].as_slice(),
+        ),
+        (
+            PlayerMatchStatus::SentOff,
+            [(PlayerMatchStatus::SentOff, true)].as_slice(),
+        ),
+        (
+            PlayerMatchStatus::Unavailable,
+            [
+                (PlayerMatchStatus::Unavailable, true),
+                (PlayerMatchStatus::OnPitch, true),
+            ]
+            .as_slice(),
+        ),
+    ];
+
+    for (initial, transitions) in cases {
+        for (target, allowed) in *transitions {
+            let mut state =
+                PlayerMatchState::new(PlayerId(10), coordinates(52.0, 34.0), 80).unwrap();
+            if initial != PlayerMatchStatus::OnPitch {
+                state.set_status(*initial).unwrap();
+            }
+            let before = state.clone();
+            let result = state.set_status(*target);
+            assert_eq!(result.is_ok(), *allowed, "{initial:?} -> {target:?}");
+            if !allowed {
+                assert_eq!(state, before, "failed transition mutated {initial:?}");
+            } else {
+                assert!(state.validate().is_ok());
+            }
+        }
+    }
+
+    let illegal = [
+        (PlayerMatchStatus::Substituted, PlayerMatchStatus::OnPitch),
+        (PlayerMatchStatus::Substituted, PlayerMatchStatus::SentOff),
+        (PlayerMatchStatus::Substituted, PlayerMatchStatus::Unavailable),
+        (PlayerMatchStatus::SentOff, PlayerMatchStatus::OnPitch),
+        (PlayerMatchStatus::SentOff, PlayerMatchStatus::Substituted),
+        (PlayerMatchStatus::SentOff, PlayerMatchStatus::Unavailable),
+        (PlayerMatchStatus::Unavailable, PlayerMatchStatus::Substituted),
+        (PlayerMatchStatus::Unavailable, PlayerMatchStatus::SentOff),
+    ];
+
+    for (initial, target) in illegal {
+        let mut state =
+            PlayerMatchState::new(PlayerId(11), coordinates(52.0, 34.0), 80).unwrap();
+        state.set_status(initial).unwrap();
+        let before = state.clone();
+        assert_eq!(
+            state.set_status(target),
+            Err(PlayerStateError::InvalidStatusTransition {
+                from: initial,
+                to: target,
+            })
+        );
+        assert_eq!(state, before, "failed transition mutated {initial:?} -> {target:?}");
+    }
+}
+
+#[test]
+fn every_action_is_available_only_while_on_pitch() {
+    let actions = [
+        PlayerActionState::Idle,
+        PlayerActionState::Moving,
+        PlayerActionState::Passing,
+        PlayerActionState::Carrying,
+        PlayerActionState::Shooting,
+        PlayerActionState::Defending,
+    ];
+
+    for action in actions {
+        let mut active =
+            PlayerMatchState::new(PlayerId(12), coordinates(52.0, 34.0), 80).unwrap();
+        assert_eq!(active.set_action(action), Ok(()));
+        assert_eq!(active.action(), action);
+        assert!(active.validate().is_ok());
+
+        for status in [
+            PlayerMatchStatus::Substituted,
+            PlayerMatchStatus::SentOff,
+            PlayerMatchStatus::Unavailable,
+        ] {
+            let mut inactive =
+                PlayerMatchState::new(PlayerId(13), coordinates(52.0, 34.0), 80).unwrap();
+            inactive.set_status(status).unwrap();
+            let before = inactive.clone();
+            assert_eq!(
+                inactive.set_action(action),
+                Err(PlayerStateError::PlayerNotOnPitch),
+                "action {action:?} accepted for {status:?}"
+            );
+            assert_eq!(inactive, before);
+        }
+    }
+}
+
+#[test]
+fn direct_red_card_dismissal_clears_action_and_movement_without_fabricating_yellows() {
+    for yellow_cards in 0..=1 {
+        let mut state =
+            PlayerMatchState::new(PlayerId(14), coordinates(52.0, 34.0), 80).unwrap();
+        for _ in 0..yellow_cards {
+            state.record_yellow_card().unwrap();
+        }
+        state.set_action(PlayerActionState::Defending).unwrap();
+        state
+            .set_movement_direction(MovementDirection::new(-1.0, 0.75).unwrap())
+            .unwrap();
+
+        state.set_status(PlayerMatchStatus::SentOff).unwrap();
+
+        assert_eq!(state.status(), PlayerMatchStatus::SentOff);
+        assert_eq!(state.yellow_cards(), yellow_cards);
+        assert_eq!(state.action(), PlayerActionState::Idle);
+        assert_eq!(state.movement_direction(), MovementDirection::STATIONARY);
+        assert!(state.validate().is_ok());
+    }
+}
+
+#[test]
+fn player_conversion_rejects_invalid_player_records() {
+    let mut player = sample_player(80);
+    player.name = "  ".to_owned();
+    assert!(matches!(
+        PlayerMatchState::from_player(&player, coordinates(52.0, 34.0)),
+        Err(PlayerStateError::InvalidPlayer(_))
+    ));
+
+    let mut player = sample_player(80);
+    player.shirt_number = 0;
+    assert!(matches!(
+        PlayerMatchState::from_player(&player, coordinates(52.0, 34.0)),
+        Err(PlayerStateError::InvalidPlayer(_))
+    ));
+
+    let mut player = sample_player(80);
+    player.attributes.passing = 0;
+    assert!(matches!(
+        PlayerMatchState::from_player(&player, coordinates(52.0, 34.0)),
+        Err(PlayerStateError::InvalidPlayer(_))
+    ));
+
+    let mut player = sample_player(101);
+    assert!(matches!(
+        PlayerMatchState::from_player(&player, coordinates(52.0, 34.0)),
+        Err(PlayerStateError::InvalidPlayer(_))
+    ));
+}
+
+#[test]
+fn accepts_all_pitch_edges_and_rejects_values_immediately_outside() {
+    let x_above = f32::from_bits(105.0_f32.to_bits() + 1);
+    let y_above = f32::from_bits(68.0_f32.to_bits() + 1);
+    let x_below_zero = f32::from_bits((-0.0_f32).to_bits() + 1);
+    let y_below_zero = f32::from_bits((-0.0_f32).to_bits() + 1);
+    let accepted = [
+        coordinates(0.0, 0.0),
+        coordinates(0.0, 68.0),
+        coordinates(105.0, 0.0),
+        coordinates(105.0, 68.0),
+        coordinates(0.0, 34.0),
+        coordinates(105.0, 34.0),
+        coordinates(52.5, 0.0),
+        coordinates(52.5, 68.0),
+        coordinates(f32::from_bits(1), 34.0),
+        coordinates(105.0 - f32::EPSILON * 8.0, 34.0),
+        coordinates(52.5, f32::from_bits(1)),
+        coordinates(52.5, 68.0 - f32::EPSILON * 8.0),
+    ];
+    for position in accepted {
+        assert!(
+            PlayerMatchState::new(PlayerId(15), position, 100).is_ok(),
+            "valid boundary-adjacent coordinate rejected: {position:?}"
+        );
+    }
+
+    let rejected = [
+        coordinates(-f32::from_bits(1), 34.0),
+        coordinates(x_above, 34.0),
+        coordinates(52.5, -f32::from_bits(1)),
+        coordinates(52.5, y_above),
+        coordinates(f32::NEG_INFINITY, 34.0),
+        coordinates(52.5, f32::INFINITY),
+        coordinates(f32::NAN, 34.0),
+        coordinates(52.5, f32::NAN),
+    ];
+    for position in rejected {
+        assert_eq!(
+            PlayerMatchState::new(PlayerId(15), position, 100),
+            Err(PlayerStateError::PositionOutsidePitch),
+            "invalid coordinate accepted: {position:?}"
+        );
+    }
+
+    let _ = (x_below_zero, y_below_zero);
+}
+
+#[test]
+fn condition_endpoints_and_card_limit_are_enforced_without_partial_updates() {
+    let mut state =
+        PlayerMatchState::new(PlayerId(16), coordinates(52.0, 34.0), 0).unwrap();
+    state.set_condition(100).unwrap();
+    assert_eq!(state.condition(), 100);
+    state.set_condition(0).unwrap();
+    assert_eq!(state.condition(), 0);
+
+    state.record_yellow_card().unwrap();
+    assert_eq!(state.yellow_cards(), 1);
+    let before_second = state.clone();
+    state.record_yellow_card().unwrap();
+    assert_eq!(state.yellow_cards(), 2);
+    assert_eq!(state.status(), PlayerMatchStatus::SentOff);
+    assert!(state.validate().is_ok());
+
+    let before_invalid_card = state.clone();
+    assert_eq!(
+        state.record_yellow_card(),
+        Err(PlayerStateError::PlayerNotOnPitch)
+    );
+    assert_eq!(state, before_invalid_card);
+    assert_ne!(before_second, state);
+}
+
+#[test]
+fn unavailable_player_can_resume_and_then_complete_normal_gameplay_updates() {
+    let mut state =
+        PlayerMatchState::new(PlayerId(17), coordinates(10.0, 10.0), 50).unwrap();
+    state.set_action(PlayerActionState::Carrying).unwrap();
+    state
+        .set_movement_direction(MovementDirection::new(0.5, -0.5).unwrap())
+        .unwrap();
+    state.set_status(PlayerMatchStatus::Unavailable).unwrap();
+    assert_eq!(state.action(), PlayerActionState::Idle);
+    assert_eq!(state.movement_direction(), MovementDirection::STATIONARY);
+
+    state.set_status(PlayerMatchStatus::OnPitch).unwrap();
+    state.update_position(coordinates(105.0, 68.0)).unwrap();
+    state.set_movement_direction(MovementDirection::new(-1.0, 1.0).unwrap()).unwrap();
+    state.set_action(PlayerActionState::Moving).unwrap();
+    state.set_condition(49).unwrap();
+    assert_eq!(state.position(), coordinates(105.0, 68.0));
+    assert_eq!(state.action(), PlayerActionState::Moving);
+    assert_eq!(state.condition(), 49);
+    assert!(state.validate().is_ok());
+}
