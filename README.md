@@ -222,3 +222,35 @@ cargo run --package touchline-cli
 - Never commit credentials, private keys, production data, or restricted assets.
 - Update architecture and security documentation when a trust boundary changes.
 - Do not describe planned controls as implemented until they are deployed and verified.
+
+## Agent branch audit status — 2026-12-03
+
+The table below records isolated work on feature branches. **None of the A1–A10 modules listed here is integrated into `main` as of this audit.** Their presence on a branch must not be reported as working functionality in the main workspace.
+
+Audit baseline: `main` commit `7e3c691be35757f9b797834bfa9011acd755635e`.
+
+| Agent / branch | Comparison with main | Files present on branch | Audit status |
+|---|---:|---|---|
+| A1 `feature/pitch-geometry` | 12 ahead / 7 behind | Pitch geometry + 21 tests | Static review clear; CI required |
+| A2 `feature/ball-state` | 5 ahead / 4 behind | Ball snapshot + 32 tests | Static review clear; 30 m ceiling requires owner confirmation; CI required |
+| A3 `feature/possession-model` | 21 ahead / 7 behind | Possession model + 27 tests | Static review clear; orchestrator must enforce legal transitions; CI required |
+| A4 `feature/player-match-state` | 21 ahead / 7 behind | Player runtime state + 25 tests | Static review clear; direction-vector semantics must be explicit; CI required |
+| A5 `feature/tactical-positioning` | 12 ahead / 7 behind | Tactical positioning + 15 tests | Revision required: duplicate pitch/direction contracts with A1 |
+| A6 `feature/fatigue-system` | Synced to main | No implementation yet | Unblocked; implementation pending |
+| A7 `feature/pass-resolution` | 5 ahead / 7 behind | Pass resolver + 14 tests | Static review clear; receiver/team validation and pressure provenance belong at integration boundary; CI required |
+| A8 `feature/carry-resolution` | 14 ahead / 4 behind | Carry resolver + 25 tests | Static review clear; 3 m challenge radius and coefficients are provisional heuristics; CI required |
+| A9 `feature/shot-resolution` | 5 ahead / 7 behind | Shot resolver + 17 tests | Static review clear; shooter context/condition must be enforced by orchestrator; CI required |
+| A10 `feature/goalkeeper-behaviour` | 5 ahead / 7 behind | Goalkeeper resolver + 11 tests | Revision required: validate goal-mouth/goal-side context and public geometry helper inputs |
+
+Test counts above are authored test functions, **not executed test counts**. The feature branches have no recorded successful workflow runs for their reported final commits. The `main` CI workflow completed successfully for baseline commit `7e3c691be35757f9b797834bfa9011acd755635e`; that result validates main only, not the feature branches.
+
+### Other repository branches
+
+- `feature/match-engine-core` is a separate alternative architecture: it vendors OpenFootManager at a pinned upstream commit, adds an adapter/planning/replay stack, and changes the workspace. It is 34 commits ahead / 23 behind main and is not an A1–A10 feature. Its branch README states that the Rust build/workspace tests have not been verified. Its declared GPL-3.0-only licensing is a material product/legal decision; do not adopt or merge without explicit owner approval and a compatibility/licensing review.
+- `fresh/database-free-foundation` and `rebuild/clean-slate` have zero unique commits ahead of main and are respectively 15 and 19 commits behind; no unique changes are available to integrate.
+- `dependabot/github_actions/actions/checkout-7` contains a dependency update and has an associated Dependabot PR. Review its workflow compatibility and checks separately; it is not football-engine work.
+- `feature/agent-11-head-coordinator` is a documentation/coordination branch, 78 commits ahead and 7 behind main. Its updates are not merged into main.
+
+### Integration gate
+
+Do not merge feature branches based on test-file counts or static inspection alone. First resolve the A5/A1 shared pitch contract and A10 validation findings, obtain owner decisions on provisional physical bounds, run formatting/Clippy/targeted tests for every feature head, then run the full workspace suite on a controlled integration branch. The engine remains a structural match-session foundation until an integrated simulation loop is implemented. The current main CI success does not change that product status.
