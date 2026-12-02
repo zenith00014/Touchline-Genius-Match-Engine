@@ -1,3 +1,4 @@
+pub use touchline_match_engine::domain;
 #[path = "../src/simulation/actions/goalkeeper.rs"]
 mod goalkeeper;
 
