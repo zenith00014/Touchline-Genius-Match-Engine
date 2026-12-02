@@ -15,11 +15,11 @@ Branch names must be descriptive and use a consistent prefix such as `feature/`,
 
 ## Branch register
 
-No new work branches have been registered under this tracking rule yet. Existing branches created before this rule are not retroactively classified here.
+The Agent 11 coordinator branch is registered below. The ten developer feature branches should be registered by the coordinator as they are created from the approved baseline.
 
 | Branch | Purpose | Created (UTC) | Base main commit | Latest main sync (UTC / commit) | Status | PR / merge commit / notes |
 |---|---|---|---|---|---|---|
-| — | No entries yet | — | — | — | — | — |
+| `feature/agent-11-head-coordinator` | Agent 11 coordination instructions and ten append-only agent communication logs | 2026-12-02 | `f00f067878fdd6476dfdf2dbb5aca551e93784b1` | 2026-12-02 / `f00f067878fdd6476dfdf2dbb5aca551e93784b1` | Active | Head-agent branch; `AGENT_11.md`, `agent_chat/A1.md`–`agent_chat/A10.md` |
 
 ## Entry template
 
