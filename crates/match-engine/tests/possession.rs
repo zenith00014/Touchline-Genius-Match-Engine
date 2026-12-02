@@ -574,12 +574,16 @@ fn every_pair_of_possession_phases_is_a_supported_transition() {
 
             assert_eq!(possession.phase(), phase_after);
             assert_eq!(possession.validate(&teams), Ok(()), "{phase_before:?} -> {phase_after:?}");
-            let expected_changes = usize::from(phase_before != PossessionPhase::None)
-                + usize::from(
-                    phase_before != phase_after
-                        || (phase_before == PossessionPhase::Controlled
-                            && phase_after == PossessionPhase::Controlled),
-                );
+            let initial_change = if phase_before == PossessionPhase::None { 0 } else { 1 };
+            let requested_change = if phase_before != phase_after
+                || (phase_before == PossessionPhase::Controlled
+                    && phase_after == PossessionPhase::Controlled)
+            {
+                1
+            } else {
+                0
+            };
+            let expected_changes = initial_change + requested_change;
             assert_eq!(possession.changes().len(), expected_changes);
         }
     }
@@ -835,4 +839,33 @@ fn time_overflow_during_controlled_possession_is_atomic() {
     assert!(possession.advance_time(1).is_err());
     assert_eq!(possession, before);
     assert!(possession.validate(&teams).is_ok());
+}
+
+
+#[test]
+fn every_uncontrolled_phase_rejects_any_owner_combination() {
+    let home = team(1, &[10]);
+    let teams = [home.clone()];
+    let invalid_owners = [
+        (Some(home.id), None),
+        (None, Some(PlayerId(10))),
+        (Some(home.id), Some(PlayerId(10))),
+    ];
+
+    for phase in [
+        PossessionPhase::Contested,
+        PossessionPhase::Loose,
+        PossessionPhase::None,
+    ] {
+        for (team_id, player_id) in invalid_owners {
+            let mut possession = Possession::new();
+            assert!(possession
+                .set_state(phase, team_id, player_id, &teams)
+                .is_err());
+            assert_eq!(possession.phase(), PossessionPhase::None);
+            assert_eq!(possession.current_team_id(), None);
+            assert_eq!(possession.controlling_player_id(), None);
+            assert!(possession.changes().is_empty());
+        }
+    }
 }
