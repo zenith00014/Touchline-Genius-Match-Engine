@@ -231,9 +231,9 @@ Audit baseline: `main` commit `7e3c691be35757f9b797834bfa9011acd755635e`.
 
 | Agent / branch | Comparison with main | Files present on branch | Audit status |
 |---|---:|---|---|
-| A1 `feature/pitch-geometry` | 12 ahead / 7 behind | Pitch geometry + 21 tests | Static review clear; CI required |
+| A1 `feature/pitch-geometry` | 12 ahead / 7 behind | Pitch geometry + 21 tests | Revision required: PR #3 CI failed rustfmt; rerun all checks |
 | A2 `feature/ball-state` | 5 ahead / 4 behind | Ball snapshot + 32 tests | Static review clear; 30 m ceiling requires owner confirmation; CI required |
-| A3 `feature/possession-model` | 21 ahead / 7 behind | Possession model + 27 tests | Static review clear; orchestrator must enforce legal transitions; CI required |
+| A3 `feature/possession-model` | 21 ahead / 7 behind | Possession model + 27 tests | Revision required: PR #4 CI failed rustfmt; orchestrator must enforce legal transitions |
 | A4 `feature/player-match-state` | 21 ahead / 7 behind | Player runtime state + 25 tests | Static review clear; direction-vector semantics must be explicit; CI required |
 | A5 `feature/tactical-positioning` | 12 ahead / 7 behind | Tactical positioning + 15 tests | Revision required: duplicate pitch/direction contracts with A1 |
 | A6 `feature/fatigue-system` | Synced to main | No implementation yet | Unblocked; implementation pending |
@@ -242,7 +242,7 @@ Audit baseline: `main` commit `7e3c691be35757f9b797834bfa9011acd755635e`.
 | A9 `feature/shot-resolution` | 5 ahead / 7 behind | Shot resolver + 17 tests | Static review clear; shooter context/condition must be enforced by orchestrator; CI required |
 | A10 `feature/goalkeeper-behaviour` | 5 ahead / 7 behind | Goalkeeper resolver + 11 tests | Revision required: validate goal-mouth/goal-side context and public geometry helper inputs |
 
-Test counts above are authored test functions, **not executed test counts**. The feature branches have no recorded successful workflow runs for their reported final commits. The `main` CI workflow completed successfully for baseline commit `7e3c691be35757f9b797834bfa9011acd755635e`; that result validates main only, not the feature branches.
+Test counts above are authored test functions, **not executed test counts**. PR #3 (A1) run `46946682165` and PR #4 (A3) run `46947674659` both failed at `cargo fmt --all -- --check`; Clippy, workspace tests and dependency audit were skipped. No PR workflow run was found for A2, A4, A5, A7, A8, A9 or A10. The `main` CI workflow completed successfully for baseline commit `7e3c691be35757f9b797834bfa9011acd755635e` (run `46939287439`); that result validates main only, not the feature branches.
 
 ### Other repository branches
 
