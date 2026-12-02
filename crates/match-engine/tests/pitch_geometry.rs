@@ -406,6 +406,8 @@ fn attacking_progress_has_goal_line_bounds_and_ignores_lateral_position() {
 fn extreme_finite_distance_overflow_is_explicit_and_deterministic() {
     let a = point(f32::MAX, 0.0);
     let b = point(f32::MIN, 0.0);
-    assert!(distance_between(a, b).is_infinite());
-    assert_eq!(distance_between(a, b), distance_between(a, b));
+    let first = distance_between(a, b);
+    let repeated = distance_between(a, b);
+    assert!(first.is_infinite());
+    assert_eq!(first, repeated);
 }
