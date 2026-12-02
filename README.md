@@ -1,276 +1,219 @@
-# Touchline Genius Match Engine
+# Touchline Genius
 
-A database-independent football match simulation project written in Rust.
+**A deterministic, server-authoritative football match simulation engine and future playable web game.**
 
-Touchline Genius is being built as a deterministic, event-driven football match engine. The engine will own the match state and produce the authoritative sequence of events. Commentary, statistics, visualisation, replay, and future 3D highlights will consume that event history; they will not decide or modify match outcomes.
+Touchline Genius is being built as a modular Rust match engine with a planned web-game experience hosted through Vercel. The engine is the sole authority for football simulation, match state, scoring, and event generation. Web clients will submit validated commands and display server-produced state; they will never decide match outcomes.
 
-> **Current development status:** foundational domain model and match lifecycle are implemented. Event-derived team statistics are being added in this revision. Full football gameplay (possession, movement, player decisions, passing, shooting, defending, goalkeeper behaviour, substitutions, and tactical AI) is not implemented yet.
+> [!CAUTION]
+> **Repository exposure:** GitHub reported this repository as **public** during the project review on 2 December 2026. Anyone can currently browse and clone its tracked source. This repository is not suitable for confidential source code until its owner changes visibility to **Private** in GitHub repository Settings. Changing visibility later cannot revoke copies already made. Do not commit secrets, private assets, credentials, or proprietary implementation details while it remains public.
 
-## Project principles
+## Project status
 
-1. **Simulation is authoritative.** Only the match engine changes the match state and determines outcomes.
-2. **Event history is canonical.** A match is represented by an ordered event stream. Downstream systems derive their output from that stream.
-3. **Reproducibility matters.** Every match owns a seeded pseudo-random generator. The same seed and same inputs are intended to reproduce the same simulation once gameplay resolution is implemented.
-4. **Core remains independent.** The Rust library must not depend on a database, web server, UI, rendering engine, or external football data provider.
-5. **Data is optional.** Real-world match data may later be used to calibrate and validate probability models. It will not be a runtime requirement.
-6. **Build in verified layers.** Domain rules and invariants come before advanced player behaviour, tactical intelligence, and presentation.
+The current codebase is an early Rust foundation, not a complete football simulator or deployed game.
 
-## Current repository structure
+Implemented:
+- Rust workspace with separate match-engine and CLI crates.
+- Player, team, formation, and tactics data models with validation.
+- Match session lifecycle, clock, score, and event history.
+- Match-local deterministic random generator.
+- Basic event-derived team statistics.
+- Initial unit tests and a GitHub Actions workflow.
+
+Not implemented yet:
+- Ball physics, possession, movement, and the simulation loop.
+- Player decision-making, action resolution, tactical AI, and goalkeeper behaviour.
+- User accounts, authentication, API, database, or browser client.
+- Bot mitigation, anti-cheat enforcement, production monitoring, or deployment.
+- Real-life match-data import or calibration.
+
+## Core design rules
+
+1. **Server-authoritative simulation.** Only trusted server-side engine code can mutate a match or produce a final result.
+2. **Client is untrusted.** Browser input is a request, never proof that an action or outcome is valid.
+3. **Event stream is canonical.** Commentary, statistics, replay, and visualisation are derived from validated engine events.
+4. **Deterministic by design.** Each match owns a seed and random generator. Stable inputs and execution order should reproduce the same result.
+5. **Security in layers.** Authentication, authorization, rate limits, bot mitigation, validation, monitoring, and recovery complement one another.
+6. **Engine stays portable.** The core Rust crate does not depend on a database, web framework, Vercel SDK, UI, or live football data.
+7. **No false security claims.** No website can be guaranteed hackproof or completely bot-free. Controls must be tested and monitored.
+
+## Repository layout
 
 ```text
 .
 ├── .github/
-│   └── workflows/
-│       └── ci.yml                 # Formatting and workspace test checks
+│   ├── workflows/ci.yml           # Format, lint, tests, dependency audit
+│   ├── dependabot.yml             # Dependency update automation
+│   └── PULL_REQUEST_TEMPLATE.md
+├── apps/
+│   ├── api/README.md              # Planned authenticated game API boundary
+│   └── web/README.md              # Planned browser game
+├── assets/README.md               # Asset classification and handling rules
 ├── crates/
 │   ├── match-engine/
 │   │   ├── Cargo.toml
 │   │   └── src/
-│   │       ├── lib.rs             # Public library modules and exports
-│   │       ├── engine.rs          # Match engine entry point / session creation
-│   │       ├── event.rs           # Canonical match event types and pitch coordinates
-│   │       ├── model.rs           # Players, attributes, teams, formations, tactics
-│   │       ├── random.rs          # Match-local deterministic random generator
-│   │       ├── session.rs         # Match state, clock, score, event validation
-│   │       └── statistics.rs     # Statistics derived from canonical events
-│   └── match-cli/
-│       ├── Cargo.toml
-│       └── src/
-│           └── main.rs           # Runnable sample match setup
+│   │       ├── domain/
+│   │       │   ├── event.rs       # Canonical event vocabulary and coordinates
+│   │       │   ├── model.rs       # Players, teams, formations, tactics
+│   │       │   └── mod.rs
+│   │       ├── simulation/
+│   │       │   ├── engine.rs      # Match engine entry point
+│   │       │   ├── random.rs      # Match-local deterministic PRNG
+│   │       │   ├── session.rs     # Match state, lifecycle, event validation
+│   │       │   └── mod.rs
+│   │       ├── analytics/
+│   │       │   ├── statistics.rs  # Event-derived statistics
+│   │       │   └── mod.rs
+│   │       └── lib.rs             # Public library API
+│   └── match-cli/                 # Local development harness
+├── docs/
+│   ├── architecture/system-design.md
+│   ├── security/
+│   │   ├── anti-automation.md
+│   │   └── threat-model.md
+│   └── operations/
+│       ├── production-security-checklist.md
+│       └── vercel-deployment.md
+├── infra/vercel/README.md         # Deployment boundary and configuration notes
 ├── .gitignore
-├── Cargo.toml                    # Rust workspace configuration
+├── Cargo.lock
+├── Cargo.toml
+├── SECURITY.md
 └── README.md
 ```
 
-## Workspace crates
+The `apps/`, `assets/`, and `infra/` documentation establishes future boundaries only. It does not represent deployed or implemented services.
+
+## Rust workspace
 
 ### `touchline-match-engine`
 
-The reusable library. It owns football domain types, validates match setup, manages the match lifecycle, records events, and provides deterministic random-number generation. It is designed to be usable by a CLI today and other front ends or services later.
+The reusable simulation library. Its modules are separated by responsibility:
+
+- `domain/`: football data types and event contracts.
+- `simulation/`: match session, deterministic randomness, and simulation entry point.
+- `analytics/`: statistics derived from the event stream.
+
+The public crate API re-exports stable types from these internal modules. Web frameworks, persistence, and presentation must remain outside this crate.
 
 ### `touchline-cli`
 
-A small executable used to construct sample teams, create a match session, start it, and inspect the initial state. It is a development harness, not the intended final game interface.
+A local harness for constructing sample teams and exercising the engine. It is not the game frontend or production API.
 
-## Domain model
+## Planned web-game architecture
 
-### Identifiers
+```text
+Browser game
+    │ HTTPS: authenticated commands and read-only views
+    ▼
+API / application boundary
+    │ authentication, authorization, rate limits, validation
+    ▼
+Trusted match-engine runtime
+    │ authoritative state transitions and event generation
+    ▼
+Match state + canonical event stream
+    │
+    ├── live match view
+    ├── commentary and statistics
+    ├── replay timeline
+    └── future 2D/3D presentation
+```
 
-- `TeamId` identifies a team within a match.
-- `PlayerId` identifies a player.
-- A match rejects identical home and away team identifiers.
+Vercel is the intended hosting platform for the playable web experience. The frontend and API adapter will use deployment primitives supported by the selected Vercel runtime. The Rust engine will remain portable; its final runtime placement must be validated before production. Do not assume that a long-running Rust process, persistent in-memory match session, or arbitrary native binary is automatically suitable for a serverless deployment.
 
-IDs are lightweight value types. They are not database primary keys and do not imply a persistence strategy.
+See [System design](docs/architecture/system-design.md) and [Vercel deployment plan](docs/operations/vercel-deployment.md).
 
-### Players and attributes
+## Security architecture
 
-A player currently contains an ID, name, shirt number, nominal position, technical/mental/physical/goalkeeping attributes, and condition.
+Security is a design constraint at every trust boundary, not a single package or checkbox.
 
-The current attribute scale is **1–20**. Condition uses **0–100**. Validation rejects empty names, invalid shirt numbers, out-of-range condition, and invalid attributes.
+- **Repository and source:** private repository access, least-privilege collaborators, protected default branch, required CI checks, secret scanning, and reviewed changes.
+- **Identity:** secure authentication, short-lived sessions, secure cookies, MFA for administrators, and role-based authorization.
+- **API:** schema validation, authorization on every object/action, rate limiting, request-size limits, idempotency for sensitive commands, and safe error responses.
+- **Browser:** treat all client state as modifiable; use a restrictive Content Security Policy, security headers, output encoding, and dependency controls.
+- **Game integrity:** keep seeds and authoritative match state server-side; validate legal state transitions and action timing; never accept client-supplied scores or events as truth.
+- **Bot and abuse defence:** combine edge/WAF controls, per-account and per-IP quotas, adaptive challenges, signup/login protections, and behavioural signals. Legitimate accessibility tools must not be indiscriminately blocked.
+- **Operations:** logs without secrets, alerting, backups, incident procedures, dependency updates, and regular security testing.
 
-The current model is intentionally compact. More detailed attributes (such as anticipation, aggression, work rate, balance, agility, crossing, heading, marking variants, and preferred foot) can be added when the action-resolution model defines how they are used.
+Read [SECURITY.md](SECURITY.md), the [threat model](docs/security/threat-model.md), [anti-automation plan](docs/security/anti-automation.md), and [production checklist](docs/operations/production-security-checklist.md).
 
-### Teams, formations, and tactics
+### Important security status
 
-A team contains a squad, an ordered starting XI, and tactical settings.
+The current GitHub repository is public and its `main` branch was reported unprotected during the 2 December 2026 review. Repository visibility and branch protection are GitHub account settings and have **not** been changed by this code update. The owner must:
+1. Change repository visibility to **Private** before adding confidential source or assets.
+2. Enable branch protection or a repository ruleset for `main`.
+3. Require pull requests and successful CI checks; block force pushes and branch deletion.
+4. Enable secret scanning, push protection, and Dependabot security alerts where available.
+5. Review collaborators, deploy keys, GitHub Apps, and Vercel access periodically.
 
-Current validation requires:
-- A non-empty team name.
-- At least eleven squad members.
-- Unique player IDs and shirt numbers within the squad.
-- Exactly eleven unique starters, all belonging to the squad.
-- Exactly one goalkeeper among the starting eleven.
-- A formation with ten outfield places and at least one defender, midfielder, and forward.
-- Tempo, width, and defensive-line values in the 1–20 range.
+## No database or real-match dataset yet
 
-Current tactical dimensions are formation, mentality, passing style, pressing intensity, tempo, width, and defensive line. They are data structures at this stage; they do not yet influence simulated behaviour.
-
-## Match lifecycle
-
-A `MatchSession` owns:
-- Match ID and home/away team snapshots.
-- Status: scheduled, live, half-time, or full-time.
-- Match clock and period.
-- Score.
-- Ordered event history.
-- Initial random seed and match-local random generator.
-
-The structural clock currently models a 45-minute first half and a 45-minute second half. Stoppage time, extra time, penalties, pauses, and gameplay-driven clock consumption are future work.
-
-The lifecycle is:
-
-1. Create a session after both teams pass validation.
-2. Start the match; the home team receives the opening kick-off event.
-3. Advance the first-half clock to minute 45 and enter half-time.
-4. Resume; the away team receives the second-half kick-off event.
-5. Advance to minute 90 and enter full-time.
-
-The clock currently advances only when `advance_minute` is called. No player actions are generated automatically by the clock yet.
-
-## Event model
-
-A `MatchEvent` is an ordered record with a sequence number, minute, period, event type, optional team/player references, optional pitch positions, and optional detail text.
-
-The initial event vocabulary includes kick-off, pass, carry, shot, goal, save, tackle, interception, foul, corner, offside, substitution, half-time, and full-time.
-
-Event recording validates:
-- The match is live.
-- Any referenced team belongs to the match.
-- The primary actor belongs to the event team.
-- Any supplied coordinates lie inside the 105m × 68m pitch.
-- A goal identifies a scoring team.
-
-The event stream is intended to become the common source for match statistics, commentary, replay timelines, and visual highlights. Consumers should not independently invent match outcomes.
-
-## Deterministic randomness
-
-Each session stores its own `SplitMix64` generator and its original seed. This prevents one match's random calls from changing another match's random sequence.
-
-The generator currently provides:
-- `next_u64()`
-- `range_u32(start, end_exclusive)`
-- `chance(percent)`
-
-When action resolution is implemented, random decisions should be made through the session's generator. Avoid thread-global randomness and hidden sources of entropy. Reproducibility also requires stable iteration/order and avoiding nondeterministic concurrency in outcome resolution.
-
-## Statistics
-
-Statistics are derived from recorded events, not maintained as a second independent source of match truth.
-
-The current event-derived team counters cover actions represented by the current event vocabulary (for example passes, carries, shots, goals, saves, tackles, interceptions, fouls, corners, and offsides). These are deliberately basic event counts. Possession percentage, pass accuracy, expected goals, shot locations, player ratings, and other advanced metrics require richer and consistently attributed event data.
-
-A statistic is only as meaningful as the event semantics behind it. Before adding a metric, define exactly which event(s) contribute and which team/player receives attribution.
-
-## Coordinate system
-
-The pitch uses metres:
-- Length (x): 0–105.
-- Width (y): 0–68.
-
-The current coordinate type validates whether a point is on the pitch. Attack direction, team-relative coordinates, penalty-area geometry, goal locations, and spatial zones will be formalised as gameplay and spatial analysis are implemented.
+The engine is deliberately database-free. No database, ORM, external football feed, or real-life match dataset is required at this stage. Persistence and optional real-world statistical calibration will be introduced only after the simulation contracts are stable.
 
 ## Build and run
 
-Requirements:
-- Rust stable toolchain.
-- Cargo.
-
-Run the sample executable:
-
-```bash
-cargo run --package touchline-cli
-```
-
-Run all workspace tests:
-
-```bash
-cargo test --workspace
-```
-
-Check formatting:
+Requirements: stable Rust toolchain and Cargo.
 
 ```bash
 cargo fmt --all -- --check
-```
-
-Format the workspace:
-
-```bash
-cargo fmt --all
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+cargo run --package touchline-cli
 ```
 
 ## Development roadmap
 
-The roadmap is ordered by dependency. Later systems should build on verified earlier contracts.
-
-### Stage 1 — Foundation (current)
-
+### Phase 1 — Foundation and structure
 - [x] Rust workspace and crate boundaries.
-- [x] Core player, team, formation, and tactic structures.
-- [x] Team and match setup validation.
-- [x] Match lifecycle and structural clock.
-- [x] Canonical event records.
-- [x] Match-local seeded random generator.
-- [x] Sample CLI.
-- [x] Event-derived basic team statistics.
-- [ ] Full CI verification on the active `main` branch.
+- [x] Domain models and validation.
+- [x] Match lifecycle, event stream, and deterministic PRNG.
+- [x] Basic event-derived statistics.
+- [x] Modular source layout and architecture/security documentation.
+- [ ] Verify CI on GitHub Actions.
+- [ ] Make repository private and protect `main`.
 
-### Stage 2 — Match state and ball model
+### Phase 2 — Match-state model
+- Ball position, height, velocity, and controller.
+- Possession, phase of play, player on-pitch state, and tactical positions.
+- Attack direction, pitch geometry, and state invariants.
 
-- Ball position, height, velocity, and current controller.
-- Team in possession and phase of play.
-- Player on-pitch state, role, tactical position, and movement state.
-- Attack direction and pitch geometry.
-- Match-state invariants and transition tests.
+### Phase 3 — Match simulation
+- Simulation ticks and decision context.
+- Passing, receiving, carrying, shooting, tackling, interceptions, clearances, and goalkeeper actions.
+- Turnovers, restarts, fouls, offsides, and clock integration.
 
-### Stage 3 — Simulation loop
+### Phase 4 — Football intelligence
+- Attribute-weighted decisions and role responsibilities.
+- Team shape, pressing, transitions, and tactical changes.
+- Fatigue, injuries, substitutions, and AI manager behaviour.
 
-- Fixed simulation ticks or controlled action intervals.
-- Decision context and candidate actions.
-- Action selection and resolution.
-- Passing, receiving, carrying, shooting, tackling, interception, clearance, and goalkeeper actions.
-- Turnovers, restarts, fouls, offsides, and ball-out transitions.
-- Clock advancement driven by simulation.
+### Phase 5 — Match output
+- Complete event attribution and richer event payloads.
+- Commentary, match statistics, reports, and replay queries.
+- Deterministic scenario and regression suites.
 
-### Stage 4 — Player intelligence and tactics
+### Phase 6 — Security and service boundary
+- Threat-modelled API, authentication, authorization, and audit trail.
+- Abuse controls, bot mitigation, admin protections, and operational monitoring.
+- Security testing before opening external access.
 
-- Attribute-weighted decisions.
-- Role and position responsibilities.
-- Team shape and support runs.
-- Pressing, defensive lines, compactness, width, tempo, and passing risk.
-- Fatigue, condition loss, injuries, and substitutions.
-- AI manager decisions and in-match tactical changes.
+### Phase 7 — Web game and Vercel
+- Browser match interface and tactical controls.
+- API integration with the authoritative engine.
+- Vercel deployment, environment separation, observability, and production hardening.
 
-### Stage 5 — Match output
+### Phase 8 — Calibration and presentation
+- Optional real-match datasets and statistical validation.
+- 2D/3D match presentation built from engine output, never as a source of game truth.
 
-- Complete event attribution and event detail payloads.
-- Commentary generated from events.
-- Player and team match statistics.
-- Match reports and timeline queries.
-- Replay-ready snapshots and deterministic event playback.
+## Contribution and implementation rules
 
-### Stage 6 — Calibration and validation
-
-- Optional real-match datasets.
-- Probability calibration and distribution checks.
-- Validation against football benchmarks (goal rates, shot volumes, pass completion, possession patterns, cards, substitutions, and other metrics).
-- Scenario testing and batch simulation.
-- Regression fixtures with fixed teams and seeds.
-
-### Stage 7 — Presentation integrations
-
-- External UI or game client.
-- Visual pitch and 2D/3D highlight reconstruction.
-- Presentation systems consume engine output and cannot change match state.
-
-## Testing strategy
-
-Tests should cover three levels:
-
-1. **Unit tests:** validation, probability helpers, geometry, action rules, and statistic derivation.
-2. **Scenario tests:** known match situations such as kick-off, a completed pass, a turnover, a shot, a goal, a restart, and full-time.
-3. **Determinism/regression tests:** identical input teams and seed produce identical event histories and final results.
-
-As simulation complexity grows, add property-based tests for invariants such as one ball, one controller at most, valid player references, legal coordinates, score consistency, and valid match transitions.
-
-## Non-goals for the current foundation
-
-- No database or ORM.
-- No network dependency.
-- No live-data provider.
-- No external match-statistics dataset.
-- No rendering or 3D engine dependency.
-- No claim that full football gameplay is already implemented.
-
-These boundaries keep the match engine testable and portable. Persistence, data import, user interfaces, and visualisation can be added as separate adapters when their requirements are clear.
-
-## Contribution rules
-
-- Keep football rules and outcome resolution inside the engine crate.
-- Keep CLI and future UI code outside the core simulation library.
-- Validate inputs at public boundaries.
-- Prefer typed domain concepts over loosely structured strings.
-- Keep event history ordered and attributable.
-- Route simulation randomness through the match session.
-- Add tests with every new rule or state transition.
-- Update this README when the implemented architecture or supported behaviour changes.
+- Keep `main` as the default integration branch; do not create feature branches unless explicitly requested.
+- Keep simulation and football rules inside the Rust engine.
+- Keep API, web, persistence, and presentation in separate adapters.
+- Validate all external input at trust boundaries.
+- Add tests for every rule, state transition, and security-sensitive behaviour.
+- Never commit credentials, private keys, production data, or restricted assets.
+- Update architecture and security documentation when a trust boundary changes.
+- Do not describe planned controls as implemented until they are deployed and verified.
