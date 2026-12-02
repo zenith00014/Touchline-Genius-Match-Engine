@@ -103,3 +103,11 @@ No source changes, merges, or rebases were made to A1–A10 implementation branc
 - Main CI evidence: workflow run `46939287439` for commit `7e3c691be35757f9b797834bfa9011acd755635e` completed successfully. Setup, checkout, stable Rust install, rustfmt, Clippy, workspace tests and cargo-audit all completed successfully. This result applies to main only; no successful workflow runs were found for the reported A1–A5/A7–A10 feature commits.
 - Coordinator branch now compares 91 commits ahead / 7 behind main. This branch contains coordination/audit/documentation changes only; no feature implementation was merged and main was not modified.
 - Integration remains blocked pending A5's shared pitch contract correction, A10's goal/context validation corrections, A6 implementation, and executable CI on every feature head. Owner decisions are required for provisional A2 ball-height and A8 carry heuristics before production calibration.
+
+## 2026-12-03 — pull-request CI evidence correction
+
+- Queried both `push` and `pull_request` workflow events. A1 and A3 do have PR workflow runs; they failed at the formatting gate, so the earlier shorthand that there were no feature workflow runs is superseded.
+- A1 PR #3: run `46946682165` failed `cargo fmt --all -- --check`; Clippy, workspace tests and audit were skipped. Job log shows rustfmt diffs in the A1 pitch geometry test file.
+- A3 PR #4: run `46947674659` failed `cargo fmt --all -- --check`; Clippy, workspace tests and audit were skipped. Job log shows rustfmt diffs in both possession source and test files.
+- Updated A1/A3 logs with exact failures and bounded formatting-only revisions. Updated root README and branch register statuses. A2, A4, A5, A7, A8, A9 and A10 have no matching pull-request workflow runs found for their reported feature commits. Main's green run `46939287439` remains valid for main only.
+- Current audit gate: A1/A3 formatting corrections and complete CI; A5 shared pitch API correction; A10 goal-mouth/public-helper validation; A6 implementation; PR-based CI for the remaining feature branches.
