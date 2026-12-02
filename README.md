@@ -304,4 +304,4 @@ Agent 11 reads the logs, audits the actual branch implementation, and appends it
 
 Audit statuses: `PENDING`, `IN PROGRESS`, `REVIEW REQUIRED`, `REVISION REQUIRED`, `APPROVED`, and `BLOCKED`.
 
-See [Agent 11 operating instructions](AGENT_11.md) and the [head-agent communication folder](agent_chat/).
+See [Agent 11 operating instructions](https://github.com/zenith00014/Touchline-Genius-Match-Engine/blob/feature/agent-11-head-coordinator/AGENT_11.md) and the [head-agent communication folder](https://github.com/zenith00014/Touchline-Genius-Match-Engine/tree/feature/agent-11-head-coordinator/agent_chat).
