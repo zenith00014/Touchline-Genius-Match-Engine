@@ -9,7 +9,7 @@ mod domain {
 #[path = "../src/domain/possession.rs"]
 mod possession;
 
-use possession::{Possession, PossessionPhase};
+use possession::{test_support, Possession, PossessionChange, PossessionPhase};
 use touchline_match_engine::domain::model::{
     Player, PlayerAttributes, PlayerId, PlayerPosition, Tactics, Team, TeamId,
 };
@@ -253,4 +253,229 @@ fn elapsed_time_overflow_does_not_partially_update_state() {
     assert!(possession.advance_time(1).is_err());
     assert_eq!(possession.elapsed_match_seconds(), u64::MAX);
     assert_eq!(possession.duration_seconds(), 0);
+}
+
+
+fn change(
+    elapsed_match_seconds: u64,
+    phase_before: PossessionPhase,
+    phase_after: PossessionPhase,
+    team_before: Option<TeamId>,
+    team_after: Option<TeamId>,
+    player_before: Option<PlayerId>,
+    player_after: Option<PlayerId>,
+) -> PossessionChange {
+    PossessionChange {
+        elapsed_match_seconds,
+        phase_before,
+        phase_after,
+        team_before,
+        team_after,
+        player_before,
+        player_after,
+    }
+}
+
+#[test]
+fn validates_complete_multi_transition_history_and_duration_continuity() {
+    let home = team(1, &[10, 11]);
+    let away = team(2, &[20]);
+    let teams = [home.clone(), away.clone()];
+    let mut possession = Possession::new();
+
+    possession
+        .set_state(
+            PossessionPhase::Controlled,
+            Some(home.id),
+            Some(PlayerId(10)),
+            &teams,
+        )
+        .unwrap();
+    possession.advance_time(12).unwrap();
+    possession
+        .set_state(
+            PossessionPhase::Controlled,
+            Some(home.id),
+            Some(PlayerId(11)),
+            &teams,
+        )
+        .unwrap();
+    possession.advance_time(8).unwrap();
+    possession
+        .set_state(PossessionPhase::Contested, None, None, &teams)
+        .unwrap();
+    possession.advance_time(3).unwrap();
+    possession
+        .set_state(
+            PossessionPhase::Controlled,
+            Some(away.id),
+            Some(PlayerId(20)),
+            &teams,
+        )
+        .unwrap();
+    possession.advance_time(5).unwrap();
+
+    assert_eq!(possession.elapsed_match_seconds(), 28);
+    assert_eq!(possession.duration_seconds(), 5);
+    assert!(possession.validate(&teams).is_ok());
+}
+
+#[test]
+fn rejects_invalid_controlled_state_in_history() {
+    let home = team(1, &[10]);
+    let teams = [home.clone()];
+    let invalid = test_support::with_history(
+        (
+            PossessionPhase::Controlled,
+            Some(home.id),
+            Some(PlayerId(10)),
+        ),
+        5,
+        5,
+        vec![change(
+            0,
+            PossessionPhase::None,
+            PossessionPhase::Controlled,
+            None,
+            Some(home.id),
+            None,
+            None,
+        )],
+    );
+
+    assert!(invalid.validate(&teams).is_err());
+}
+
+#[test]
+fn rejects_invalid_uncontrolled_state_in_history() {
+    let home = team(1, &[10]);
+    let teams = [home.clone()];
+    let invalid = test_support::with_history(
+        (PossessionPhase::None, None, None),
+        5,
+        0,
+        vec![change(
+            0,
+            PossessionPhase::None,
+            PossessionPhase::Loose,
+            None,
+            Some(home.id),
+            None,
+            None,
+        )],
+    );
+
+    assert!(invalid.validate(&teams).is_err());
+}
+
+#[test]
+fn rejects_broken_history_chain_and_history_not_matching_current_state() {
+    let home = team(1, &[10, 11]);
+    let away = team(2, &[20]);
+    let teams = [home.clone(), away.clone()];
+    let broken_chain = test_support::with_history(
+        (
+            PossessionPhase::Controlled,
+            Some(away.id),
+            Some(PlayerId(20)),
+        ),
+        10,
+        10,
+        vec![
+            change(
+                0,
+                PossessionPhase::None,
+                PossessionPhase::Controlled,
+                None,
+                Some(home.id),
+                None,
+                Some(PlayerId(10)),
+            ),
+            change(
+                5,
+                PossessionPhase::Controlled,
+                PossessionPhase::Controlled,
+                Some(away.id),
+                Some(away.id),
+                Some(PlayerId(20)),
+                Some(PlayerId(20)),
+            ),
+        ],
+    );
+
+    assert!(broken_chain.validate(&teams).is_err());
+}
+
+#[test]
+fn rejects_disordered_history_timestamps() {
+    let home = team(1, &[10, 11]);
+    let teams = [home.clone()];
+    let disordered = test_support::with_history(
+        (
+            PossessionPhase::Controlled,
+            Some(home.id),
+            Some(PlayerId(11)),
+        ),
+        10,
+        10,
+        vec![
+            change(
+                5,
+                PossessionPhase::None,
+                PossessionPhase::Controlled,
+                None,
+                Some(home.id),
+                None,
+                Some(PlayerId(10)),
+            ),
+            change(
+                3,
+                PossessionPhase::Controlled,
+                PossessionPhase::Controlled,
+                Some(home.id),
+                Some(home.id),
+                Some(PlayerId(10)),
+                Some(PlayerId(11)),
+            ),
+        ],
+    );
+
+    assert!(disordered.validate(&teams).is_err());
+}
+
+#[test]
+fn rejects_duration_that_breaks_control_continuity() {
+    let home = team(1, &[10, 11]);
+    let teams = [home.clone()];
+    let inconsistent = test_support::with_history(
+        (
+            PossessionPhase::Controlled,
+            Some(home.id),
+            Some(PlayerId(11)),
+        ),
+        10,
+        4,
+        vec![
+            change(
+                0,
+                PossessionPhase::None,
+                PossessionPhase::Controlled,
+                None,
+                Some(home.id),
+                None,
+                Some(PlayerId(10)),
+            ),
+            change(
+                6,
+                PossessionPhase::Controlled,
+                PossessionPhase::Controlled,
+                Some(home.id),
+                Some(home.id),
+                Some(PlayerId(10)),
+                Some(PlayerId(11)),
+            ),
+        ],
+    );
+
+    assert!(inconsistent.validate(&teams).is_err());
 }
