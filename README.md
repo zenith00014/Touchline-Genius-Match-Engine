@@ -249,7 +249,7 @@ Test counts above are authored test functions, **not executed test counts**. The
 - `feature/match-engine-core` is a separate alternative architecture: it vendors OpenFootManager at a pinned upstream commit, adds an adapter/planning/replay stack, and changes the workspace. It is 34 commits ahead / 23 behind main and is not an A1–A10 feature. Its branch README states that the Rust build/workspace tests have not been verified. Its declared GPL-3.0-only licensing is a material product/legal decision; do not adopt or merge without explicit owner approval and a compatibility/licensing review.
 - `fresh/database-free-foundation` and `rebuild/clean-slate` have zero unique commits ahead of main and are respectively 15 and 19 commits behind; no unique changes are available to integrate.
 - `dependabot/github_actions/actions/checkout-7` contains a dependency update and has an associated Dependabot PR. Review its workflow compatibility and checks separately; it is not football-engine work.
-- `feature/agent-11-head-coordinator` is a documentation/coordination branch, 91 commits ahead and 7 behind main. Its updates are not merged into main.
+- `feature/agent-11-head-coordinator` is a documentation/coordination branch and remains 7 commits behind main; its ahead count changes as audit logs are appended. Its updates are not merged into main.
 
 ### Integration gate
 
