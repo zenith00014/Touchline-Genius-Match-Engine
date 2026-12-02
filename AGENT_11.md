@@ -68,3 +68,28 @@ Agents must repeat the README/log check before every subsequent task. Never eras
 A1–A10 retain their assigned file ownership. No agent may edit `main`, `lib.rs`, existing `mod.rs`, `engine.rs`, `session.rs`, `Cargo.toml`, dependencies, or shared interfaces under the current assignment rules. Engine code remains database-free, independent of real-match datasets, and deterministic; probabilistic action resolvers receive explicit deterministic inputs rather than creating internal RNGs.
 
 Agent 11 coordinates and audits; it does not merge feature work directly into `main`. Integration remains a separately reviewed, controlled process.
+
+## 2026-12-03 — full branch audit and status
+
+Audit baseline: `main` at `7e3c691be35757f9b797834bfa9011acd755635e`. All A1–A10 source/test pairs were fetched from their feature branches and compared with main. Findings and bounded instructions were appended to each `agent_chat/A<n>.md` log. No feature branch was merged.
+
+| Agent | Branch | Audit status | Required next action |
+|---|---|---|---|
+| A1 | `feature/pitch-geometry` | REVIEW REQUIRED | Run Rust CI; source review found no defect |
+| A2 | `feature/ball-state` | REVIEW REQUIRED | Run Rust CI; owner to confirm provisional 30 m sanity ceiling |
+| A3 | `feature/possession-model` | REVIEW REQUIRED | Run Rust CI; orchestrator owns legal phase transitions |
+| A4 | `feature/player-match-state` | REVIEW REQUIRED | Run Rust CI; define movement-vector normalization contract |
+| A5 | `feature/tactical-positioning` | REVISION REQUIRED | Reuse A1 pitch/direction types; remove duplicate constants/types |
+| A6 | `feature/fatigue-system` | IN PROGRESS | Branch fast-forwarded to current main and registered; implement assigned files |
+| A7 | `feature/pass-resolution` | REVIEW REQUIRED | Run Rust CI; document receiver/team validation and pressure provenance at integration boundary |
+| A8 | `feature/carry-resolution` | REVIEW REQUIRED | Run Rust CI; retain 3 m and probability values as provisional heuristics |
+| A9 | `feature/shot-resolution` | REVIEW REQUIRED | Run Rust CI; orchestrator validates shooter status/control/condition |
+| A10 | `feature/goalkeeper-behaviour` | REVISION REQUIRED | Validate goal mouth/goal side and public geometry helper inputs |
+
+Verification evidence: GitHub Actions Rust CI succeeded for main commit `7e3c691be35757f9b797834bfa9011acd755635e`. No workflow runs were found for the reported final feature commits A1–A5 and A7–A10. The feature test counts are authored tests only. Main's green run does not validate isolated feature code.
+
+Other branch findings: `feature/match-engine-core` is an independent OpenFootManager-backed architecture (34 ahead / 23 behind), declares GPL-3.0-only, and its README says workspace tests remain unverified. Do not merge/adopt without explicit owner decision on architecture and licensing. `fresh/database-free-foundation` and `rebuild/clean-slate` contain no unique commits ahead of main. The Dependabot checkout update has PR #2 and must be reviewed separately. Full inventory is recorded in `BRANCH_DETAILS.md`; project status table is appended to the root README on this coordinator branch.
+
+A6 branch action: `feature/fatigue-system` had no unique commits and was 7 commits behind main. It was fast-forwarded without force from expected old head `f00f067878fdd6476dfdf2dbb5aca551e93784b1` to `7e3c691be35757f9b797834bfa9011acd755635e`. No agent implementation was discarded.
+
+No source changes, merges, or rebases were made to A1–A10 implementation branches except the safe A6 fast-forward. Integration remains gated on A5 and A10 corrections plus successful feature-head verification.
