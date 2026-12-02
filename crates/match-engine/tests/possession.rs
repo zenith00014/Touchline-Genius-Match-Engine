@@ -480,7 +480,6 @@ fn rejects_duration_that_breaks_control_continuity() {
     assert!(inconsistent.validate(&teams).is_err());
 }
 
-
 #[test]
 fn rejects_history_that_does_not_reach_current_state() {
     let home = team(1, &[10, 11]);
