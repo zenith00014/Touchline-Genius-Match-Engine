@@ -122,6 +122,10 @@ Match state + canonical event stream
 
 Vercel is the intended hosting platform for the playable web experience. The frontend and API adapter will use deployment primitives supported by the selected Vercel runtime. The Rust engine will remain portable; its final runtime placement must be validated before production. Do not assume that a long-running Rust process, persistent in-memory match session, or arbitrary native binary is automatically suitable for a serverless deployment.
 
+### Vercel deployment gate
+
+**Vercel deployment is deferred until the football match simulator is fully implemented and demonstrably working.** Do not deploy the web game, API, or a partial simulator to Vercel as an interim milestone. Before the first Vercel deployment, the match engine must have an integrated end-to-end simulation loop, functioning player and ball state, possession and tactical behaviour, core match actions and outcomes, match events and statistics, and deterministic automated tests covering complete match scenarios. The simulator must pass the project's required formatting, lint, and test checks and be reviewed as a coherent working system. Only then should we begin Vercel integration and deployment. This gate does not prevent local development or testing before that milestone.
+
 See [System design](docs/architecture/system-design.md) and [Vercel deployment plan](docs/operations/vercel-deployment.md).
 
 ## Security architecture
