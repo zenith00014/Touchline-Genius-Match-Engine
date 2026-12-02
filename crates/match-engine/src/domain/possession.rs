@@ -91,6 +91,8 @@ impl Possession {
     /// team's current squad. Other phases require both IDs to be absent. The
     /// supplied teams are read-only roster context; no team or player is modified.
     ///
+    /// Any phase may transition to any other phase; legality is determined by
+    /// the ownership invariants above rather than football-event-specific rules.
     /// Repeating the exact current state is a no-op and does not add history.
     pub fn set_state(
         &mut self,
@@ -283,24 +285,31 @@ impl Possession {
                     "controlled possession requires a controlling player".to_owned()
                 })?;
 
-                if teams.iter().filter(|team| team.id == team_id).count() != 1 {
-                    return Err("controlling team must match exactly one supplied team".to_owned());
+                // Scan each supplied squad once. Count matching team IDs and
+                // player ownership independently so duplicate IDs cannot pass.
+                let mut matching_team_count = 0;
+                let mut player_count_in_team = 0;
+                let mut player_owner_count = 0;
+
+                for team in teams {
+                    let player_count = team
+                        .squad
+                        .iter()
+                        .filter(|player| player.id == player_id)
+                        .count();
+
+                    if team.id == team_id {
+                        matching_team_count += 1;
+                        player_count_in_team = player_count;
+                    }
+                    if player_count > 0 {
+                        player_owner_count += 1;
+                    }
                 }
 
-                let controlled_team = teams
-                    .iter()
-                    .find(|team| team.id == team_id)
-                    .ok_or_else(|| "controlling team was not found".to_owned())?;
-                let player_count_in_team = controlled_team
-                    .squad
-                    .iter()
-                    .filter(|player| player.id == player_id)
-                    .count();
-                let player_owner_count = teams
-                    .iter()
-                    .filter(|team| team.squad.iter().any(|player| player.id == player_id))
-                    .count();
-
+                if matching_team_count != 1 {
+                    return Err("controlling team must match exactly one supplied team".to_owned());
+                }
                 if player_count_in_team != 1 || player_owner_count != 1 {
                     return Err("player must belong uniquely to the controlling team".to_owned());
                 }
