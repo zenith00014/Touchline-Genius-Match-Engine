@@ -204,7 +204,7 @@ fn invalid_team_player_combinations_are_rejected_without_mutation() {
 
     assert_eq!(possession.phase(), PossessionPhase::None);
     assert_eq!(possession.current_team_id(), None);
-    assert_eq!(possession.current_team_id(), None);
+    assert_eq!(possession.controlling_player_id(), None);
     assert_eq!(possession.changes().len(), 0);
 }
 
