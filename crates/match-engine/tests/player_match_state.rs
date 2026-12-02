@@ -216,7 +216,10 @@ fn failed_mutations_are_atomic() {
         .unwrap();
     let before = state.clone();
 
-    assert_eq!(state.update_position(coordinates(106.0, 20.0)), Err(PlayerStateError::PositionOutsidePitch));
+    assert_eq!(
+        state.update_position(coordinates(106.0, 20.0)),
+        Err(PlayerStateError::PositionOutsidePitch)
+    );
     assert_eq!(state, before);
     assert_eq!(
         state.set_movement_direction(MovementDirection {
@@ -257,5 +260,8 @@ fn second_yellow_clears_both_action_and_movement_and_blocks_further_updates() {
     assert_eq!(state.action(), PlayerActionState::Idle);
     assert_eq!(state.movement_direction(), MovementDirection::STATIONARY);
     assert!(state.validate().is_ok());
-    assert_eq!(state.set_condition(10), Err(PlayerStateError::PlayerNotOnPitch));
+    assert_eq!(
+        state.set_condition(10),
+        Err(PlayerStateError::PlayerNotOnPitch)
+    );
 }
