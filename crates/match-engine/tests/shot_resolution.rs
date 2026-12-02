@@ -266,3 +266,53 @@ fn resolution_is_deterministic_for_identical_inputs() {
         resolve_shot(shot_request)
     );
 }
+
+
+#[test]
+fn long_shot_attribute_improves_accuracy_from_distance() {
+    let low_long_shots = PlayerAttributes {
+        long_shots: 1,
+        ..PlayerAttributes::default()
+    };
+    let high_long_shots = PlayerAttributes {
+        long_shots: 20,
+        ..PlayerAttributes::default()
+    };
+    let rolls = ShotRolls {
+        block: 99,
+        accuracy: 0,
+        save: 99,
+    };
+    let mut low_request = request(&low_long_shots, ShotType::Normal, rolls);
+    low_request.origin = point(75.0, 34.0);
+    let mut high_request = low_request;
+    high_request.shooter = &high_long_shots;
+
+    let low_result = resolve_shot(low_request).unwrap();
+    let high_result = resolve_shot(high_request).unwrap();
+
+    assert!(
+        high_result.accuracy_probability_percent > low_result.accuracy_probability_percent
+    );
+}
+
+#[test]
+fn defensive_pressure_reduces_shot_accuracy() {
+    let attributes = PlayerAttributes::default();
+    let rolls = ShotRolls {
+        block: 99,
+        accuracy: 0,
+        save: 99,
+    };
+    let unpressured = request(&attributes, ShotType::Normal, rolls);
+    let mut pressured = unpressured;
+    pressured.defensive_pressure = 100;
+
+    let unpressured_result = resolve_shot(unpressured).unwrap();
+    let pressured_result = resolve_shot(pressured).unwrap();
+
+    assert!(
+        pressured_result.accuracy_probability_percent
+            < unpressured_result.accuracy_probability_percent
+    );
+}
