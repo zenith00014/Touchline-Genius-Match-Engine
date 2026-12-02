@@ -19,7 +19,7 @@ Baseline `main`: `7e3c691be35757f9b797834bfa9011acd755635e`.
 
 | Branch | Purpose | Created (UTC) | Base / merge-base commit | Latest main sync (UTC / commit) | Status | PR / merge commit / notes |
 |---|---|---|---|---|---|---|
-| `feature/agent-11-head-coordinator` | A11 instructions and append-only A1–A10 audit logs | 2026-12-02 | `f00f067878fdd6476dfdf2dbb5aca551e93784b1` | 2026-12-02 / `f00f067878fdd6476dfdf2dbb5aca551e93784b1` | Active; 91 ahead / 7 behind | Coordinator documentation only; no merge |
+| `feature/agent-11-head-coordinator` | A11 instructions and append-only A1–A10 audit logs | 2026-12-02 | `f00f067878fdd6476dfdf2dbb5aca551e93784b1` | 2026-12-02 / `f00f067878fdd6476dfdf2dbb5aca551e93784b1` | Active; coordinator documentation; 7 behind main | Coordinator documentation only; no merge |
 | `feature/pitch-geometry` | A1 pitch geometry | Not recorded | `f00f067878fdd6476dfdf2dbb5aca551e93784b1` | Not synced after base | Review required; 12 ahead / 7 behind | PR #3; static audit recorded in A1 log |
 | `feature/ball-state` | A2 validated 3D ball snapshot | 2026-12-03 | `4873bae07666e355577b4a49dc947c8934bc5cc1` | 2026-12-03 / `4873bae07666e355577b4a49dc947c8934bc5cc1` | Review required; 5 ahead / 4 behind | No PR located; 32 authored tests |
 | `feature/possession-model` | A3 possession state/history | Not recorded | `f00f067878fdd6476dfdf2dbb5aca551e93784b1` | Not synced after base | Review required; 21 ahead / 7 behind | PR #4; static audit recorded in A3 log |
