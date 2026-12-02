@@ -418,6 +418,18 @@ mod invariant_tests {
     }
 
     #[test]
+    fn recording_a_card_rejects_corrupt_count_without_overflow_or_mutation() {
+        let mut invalid = state();
+        invalid.yellow_cards = u8::MAX;
+        let before = invalid.clone();
+        assert_eq!(
+            invalid.record_yellow_card(),
+            Err(PlayerStateError::InvalidYellowCardCount(u8::MAX))
+        );
+        assert_eq!(invalid, before);
+    }
+
+    #[test]
     fn validate_rejects_off_pitch_active_actions_and_nonstationary_direction() {
         for status in [
             PlayerMatchStatus::Substituted,
