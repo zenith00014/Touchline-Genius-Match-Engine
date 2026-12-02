@@ -167,3 +167,172 @@ fn duration_must_be_finite_and_positive() {
     input.duration_seconds = 0.0;
     assert_eq!(resolve_carry(input), Err(CarryError::InvalidDuration));
 }
+
+
+#[test]
+fn zero_distance_target_keeps_all_positions_unchanged() {
+    let carrier = player(1, 5);
+    let mut input = base_input(&carrier);
+    input.target_position = input.start_position;
+    let result = resolve_carry(input).unwrap();
+    assert_eq!(result.player_position, input.start_position);
+    assert_eq!(result.ball_position, input.start_position);
+    assert_eq!(result.distance_moved_meters, 0.0);
+}
+
+#[test]
+fn maximum_duration_never_moves_beyond_target_or_pitch() {
+    let carrier = player(1, 5);
+    let mut input = base_input(&carrier);
+    input.start_position = Coordinates { x_meters: 104.0, y_meters: 67.0 };
+    input.target_position = Coordinates { x_meters: 105.0, y_meters: 68.0 };
+    input.duration_seconds = 30.0;
+    let result = resolve_carry(input).unwrap();
+    assert_eq!(result.player_position, input.target_position);
+    assert_position_in_bounds(result.player_position);
+    assert_position_in_bounds(result.ball_position);
+    assert!(result.distance_moved_meters.is_finite());
+}
+
+#[test]
+fn all_pitch_corners_are_valid_and_preserved_for_zero_distance_carries() {
+    let carrier = player(1, 5);
+    let corners = [
+        Coordinates { x_meters: 0.0, y_meters: 0.0 },
+        Coordinates { x_meters: 0.0, y_meters: 68.0 },
+        Coordinates { x_meters: 105.0, y_meters: 0.0 },
+        Coordinates { x_meters: 105.0, y_meters: 68.0 },
+    ];
+    for corner in corners {
+        let mut input = base_input(&carrier);
+        input.start_position = corner;
+        input.target_position = corner;
+        let result = resolve_carry(input).unwrap();
+        assert_eq!(result.player_position, corner);
+        assert_eq!(result.ball_position, corner);
+        assert_position_in_bounds(result.player_position);
+        assert_position_in_bounds(result.ball_position);
+    }
+}
+
+#[test]
+fn each_pitch_edge_accepts_target_and_result_remains_in_bounds() {
+    let carrier = player(1, 5);
+    let edge_targets = [
+        Coordinates { x_meters: 0.0, y_meters: 34.0 },
+        Coordinates { x_meters: 105.0, y_meters: 34.0 },
+        Coordinates { x_meters: 52.5, y_meters: 0.0 },
+        Coordinates { x_meters: 52.5, y_meters: 68.0 },
+    ];
+    for target in edge_targets {
+        let mut input = base_input(&carrier);
+        input.start_position = target;
+        input.target_position = target;
+        let result = resolve_carry(input).unwrap();
+        assert_position_in_bounds(result.player_position);
+        assert_position_in_bounds(result.ball_position);
+    }
+}
+
+#[test]
+fn distant_defender_is_not_allowed_to_win_the_ball() {
+    let carrier = player(1, 5);
+    let defender = player(2, 20);
+    let mut input = base_input(&carrier);
+    input.defender = Some(DefenderInput {
+        player: &defender,
+        position: Coordinates { x_meters: 80.0, y_meters: 60.0 },
+        pressure: 1.0,
+    });
+    input.control_roll = 0.999;
+    input.contest_roll = 0.0;
+    let result = resolve_carry(input).unwrap();
+    assert_eq!(result.outcome, CarryOutcome::Retained);
+    assert_eq!(result.success_probability, 1.0);
+    assert_eq!(result.ball_position, result.player_position);
+}
+
+#[test]
+fn invalid_defender_attributes_and_pressure_are_rejected() {
+    let carrier = player(1, 5);
+    let mut defender = player(2, 10);
+    defender.attributes.tackling = 0;
+    let mut input = base_input(&carrier);
+    input.defender = Some(DefenderInput {
+        player: &defender,
+        position: Coordinates { x_meters: 22.0, y_meters: 30.0 },
+        pressure: 0.5,
+    });
+    assert_eq!(resolve_carry(input), Err(CarryError::InvalidDefender));
+
+    let valid_defender = player(3, 10);
+    input.defender = Some(DefenderInput {
+        player: &valid_defender,
+        position: Coordinates { x_meters: 22.0, y_meters: 30.0 },
+        pressure: f32::NAN,
+    });
+    assert_eq!(resolve_carry(input), Err(CarryError::InvalidPressure));
+}
+
+#[test]
+fn extreme_valid_attributes_keep_probability_and_positions_bounded() {
+    let mut carrier = player(1, 1);
+    carrier.attributes.dribbling = 20;
+    carrier.attributes.technique = 20;
+    carrier.attributes.decisions = 20;
+    carrier.attributes.pace = 20;
+    carrier.attributes.acceleration = 20;
+    carrier.condition = 100;
+
+    let mut defender = player(2, 20);
+    defender.attributes.strength = 20;
+    let mut input = base_input(&carrier);
+    input.defender = Some(DefenderInput {
+        player: &defender,
+        position: Coordinates { x_meters: 22.0, y_meters: 30.0 },
+        pressure: 1.0,
+    });
+    input.control_roll = 0.999;
+    input.contest_roll = 0.9;
+    let result = resolve_carry(input).unwrap();
+
+    assert!((0.05..=0.95).contains(&result.success_probability));
+    assert!(result.distance_moved_meters.is_finite());
+    assert_position_in_bounds(result.player_position);
+    assert_position_in_bounds(result.ball_position);
+}
+
+#[test]
+fn maximum_defender_attributes_and_carrier_minimums_remain_deterministic() {
+    let mut carrier = player(1, 5);
+    carrier.attributes.dribbling = 1;
+    carrier.attributes.technique = 1;
+    carrier.attributes.decisions = 1;
+    carrier.attributes.pace = 1;
+    carrier.attributes.acceleration = 1;
+    carrier.condition = 0;
+
+    let mut defender = player(2, 20);
+    defender.attributes.strength = 20;
+    let mut input = base_input(&carrier);
+    input.defender = Some(DefenderInput {
+        player: &defender,
+        position: Coordinates { x_meters: 22.0, y_meters: 30.0 },
+        pressure: 1.0,
+    });
+    input.control_roll = 0.999;
+    input.contest_roll = 0.9;
+    let first = resolve_carry(input).unwrap();
+    let second = resolve_carry(input).unwrap();
+    assert_eq!(first, second);
+    assert_eq!(first.outcome, CarryOutcome::LooseBall);
+    assert_position_in_bounds(first.player_position);
+    assert_position_in_bounds(first.ball_position);
+}
+
+fn assert_position_in_bounds(position: Coordinates) {
+    assert!(position.x_meters.is_finite());
+    assert!(position.y_meters.is_finite());
+    assert!((0.0..=105.0).contains(&position.x_meters));
+    assert!((0.0..=68.0).contains(&position.y_meters));
+}
