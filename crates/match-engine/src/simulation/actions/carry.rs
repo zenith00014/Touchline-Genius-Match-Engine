@@ -10,7 +10,7 @@ use crate::domain::model::Player;
 const PITCH_LENGTH_METERS: f32 = 105.0;
 const PITCH_WIDTH_METERS: f32 = 68.0;
 const MAX_DURATION_SECONDS: f32 = 30.0;
-/// A defender challenges only when within this distance of the carrier's start position.
+/// A defender challenges only within this distance of the carrier's start position.
 const MAX_CHALLENGE_DISTANCE_METERS: f32 = 3.0;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -23,7 +23,7 @@ pub enum CarryStyle {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CarryOutcome {
-    /// The carrier retains the ball and advances without beating a defender.
+    /// The carrier retains the ball without an engaged defender to beat.
     Retained,
     /// The carrier beats the active defender and retains the ball.
     DribbledPast,
@@ -65,8 +65,8 @@ pub struct CarryResult {
     pub outcome: CarryOutcome,
     pub player_position: Coordinates,
     pub ball_position: Coordinates,
-    /// Probability of retaining possession against the supplied defender, in [0, 1].
-    /// A carry without a defender has a probability of 1.0.
+    /// Probability of retaining possession against an engaged defender, in [0, 1].
+    /// No defender, or one outside challenge range, yields 1.0.
     pub success_probability: f32,
     /// Distance travelled by the carrier during this action, in metres.
     pub distance_moved_meters: f32,
