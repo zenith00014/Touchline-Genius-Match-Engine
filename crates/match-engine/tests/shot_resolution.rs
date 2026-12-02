@@ -316,3 +316,166 @@ fn defensive_pressure_reduces_shot_accuracy() {
             < unpressured_result.accuracy_probability_percent
     );
 }
+
+
+#[test]
+fn geometry_angles_are_finite_and_bounded_across_both_attacking_directions() {
+    for (goal_side, x) in [(GoalSide::Right, 95.0), (GoalSide::Left, 10.0)] {
+        let centre = calculate_shot_geometry(point(x, 34.0), goal_side).unwrap();
+        let near_post = calculate_shot_geometry(point(x, 32.0), goal_side).unwrap();
+        let wide = calculate_shot_geometry(point(x, 0.0), goal_side).unwrap();
+
+        for geometry in [centre, near_post, wide] {
+            assert!(geometry.angle_degrees.is_finite());
+            assert!((0.0..=180.0).contains(&geometry.angle_degrees));
+        }
+
+        assert!(centre.angle_degrees > near_post.angle_degrees);
+        assert!(near_post.angle_degrees > wide.angle_degrees);
+    }
+}
+
+#[test]
+fn geometry_is_finite_at_both_goal_lines() {
+    for (goal_side, x) in [(GoalSide::Left, 0.0), (GoalSide::Right, 105.0)] {
+        let geometry = calculate_shot_geometry(point(x, 34.0), goal_side).unwrap();
+
+        assert!(geometry.angle_degrees.is_finite());
+        assert!((0.0..=180.0).contains(&geometry.angle_degrees));
+        assert!((geometry.angle_degrees - 180.0).abs() < 0.001);
+        assert_eq!(geometry.distance_to_goal_meters, 0.0);
+    }
+}
+
+#[test]
+fn block_accuracy_and_save_rolls_use_strict_probability_thresholds() {
+    let attributes = PlayerAttributes::default();
+
+    // At zero pressure, the normal-shot block probability is exactly 3%.
+    let mut block_below = request(
+        &attributes,
+        ShotType::Normal,
+        ShotRolls {
+            block: 2,
+            accuracy: 0,
+            save: 0,
+        },
+    );
+    let blocked = resolve_shot(block_below).unwrap();
+    assert_eq!(blocked.block_probability_percent, 3);
+    assert_eq!(blocked.outcome, ShotOutcome::Blocked);
+
+    block_below.rolls.block = 3;
+    assert_eq!(
+        resolve_shot(block_below).unwrap().outcome,
+        ShotOutcome::Goal
+    );
+
+    // The accuracy roll succeeds only when it is strictly below the
+    // calculated on-target probability.
+    let mut accuracy_request = request(
+        &attributes,
+        ShotType::Normal,
+        ShotRolls {
+            block: 99,
+            accuracy: 0,
+            save: 99,
+        },
+    );
+    let accuracy_probability =
+        resolve_shot(accuracy_request).unwrap().accuracy_probability_percent;
+    accuracy_request.rolls.accuracy = accuracy_probability - 1;
+    assert_eq!(
+        resolve_shot(accuracy_request).unwrap().outcome,
+        ShotOutcome::Goal
+    );
+    accuracy_request.rolls.accuracy = accuracy_probability;
+    assert_eq!(
+        resolve_shot(accuracy_request).unwrap().outcome,
+        ShotOutcome::Missed
+    );
+
+    // A save also requires a roll strictly below the effective save chance.
+    let mut save_request = request(
+        &attributes,
+        ShotType::Normal,
+        ShotRolls {
+            block: 99,
+            accuracy: 0,
+            save: 49,
+        },
+    );
+    save_request.goalkeeper_save_probability_percent = 50;
+    assert_eq!(
+        resolve_shot(save_request).unwrap().outcome,
+        ShotOutcome::Saved
+    );
+    save_request.rolls.save = 50;
+    assert_eq!(
+        resolve_shot(save_request).unwrap().outcome,
+        ShotOutcome::Goal
+    );
+}
+
+#[test]
+fn probability_outputs_stay_within_percent_bounds_at_attribute_and_pressure_extremes() {
+    let mut minimum_attributes = PlayerAttributes::default();
+    let mut maximum_attributes = PlayerAttributes::default();
+    for rating in minimum_attributes.ratings() {
+        assert!((1..=20).contains(&rating));
+    }
+    minimum_attributes.finishing = 1;
+    minimum_attributes.technique = 1;
+    minimum_attributes.composure = 1;
+    minimum_attributes.long_shots = 1;
+    maximum_attributes.finishing = 20;
+    maximum_attributes.technique = 20;
+    maximum_attributes.composure = 20;
+    maximum_attributes.long_shots = 20;
+
+    let origins = [
+        point(0.0, 0.0),
+        point(0.0, 68.0),
+        point(52.5, 34.0),
+        point(105.0, 0.0),
+        point(105.0, 68.0),
+    ];
+
+    for shooter in [&minimum_attributes, &maximum_attributes] {
+        assert!(shooter.is_valid());
+        for origin in origins {
+            for goal_side in [GoalSide::Left, GoalSide::Right] {
+                for shot_type in [ShotType::Normal, ShotType::Placed, ShotType::Powerful] {
+                    for pressure in [0, 100] {
+                        for baseline_save in [0, 100] {
+                            let mut shot_request = request(
+                                shooter,
+                                shot_type,
+                                ShotRolls {
+                                    block: 99,
+                                    accuracy: 99,
+                                    save: 99,
+                                },
+                            );
+                            shot_request.origin = origin;
+                            shot_request.goal_side = goal_side;
+                            shot_request.defensive_pressure = pressure;
+                            shot_request.goalkeeper_save_probability_percent = baseline_save;
+
+                            let result = resolve_shot(shot_request).unwrap();
+                            assert!(
+                                (0..=100).contains(&result.accuracy_probability_percent)
+                            );
+                            assert!(
+                                (0..=100).contains(&result.block_probability_percent)
+                            );
+                            assert!((0..=100).contains(&result.save_probability_percent));
+                            assert!(result.geometry.angle_degrees.is_finite());
+                            assert!((0.0..=180.0).contains(&result.geometry.angle_degrees));
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
