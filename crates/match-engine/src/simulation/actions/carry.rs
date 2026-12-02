@@ -121,6 +121,11 @@ impl CarryInput<'_> {
 /// participates in the challenge; farther defenders are treated as absent.
 /// The 3m cutoff is a bounded static-proximity heuristic: this API has no defender
 /// velocity, reach, or trajectory data from which to model a moving challenge.
+/// The dribble probability is an uncalibrated weighted linear heuristic clamped
+/// to [0.05, 0.95]. Movement is capped by (3 + 0.25 * pace + 0.08 * acceleration)
+/// metres/second, multiplied by condition (0.5 + condition/200), sprint (1.25
+/// or 1.0), and duration. Dispossession and loose-ball outcomes scale carrier
+/// movement to 0.35 and 0.55 respectively; retained/dribbled movement uses 1.0.
 /// The two explicit rolls make every outcome reproducible. All output positions
 /// remain within the pitch because validated endpoints are interpolated and
 /// any loose-ball point is the midpoint of two validated pitch positions.
