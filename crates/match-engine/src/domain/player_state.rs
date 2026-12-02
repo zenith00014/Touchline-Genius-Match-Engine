@@ -381,6 +381,7 @@ mod invariant_tests {
             Err(PlayerStateError::InvalidMovementDirection)
         );
     }
+
     #[test]
     fn validate_requires_two_yellows_to_be_sent_off() {
         for status in [
