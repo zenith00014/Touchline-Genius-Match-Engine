@@ -164,12 +164,26 @@ impl Possession {
             return Err("possession duration cannot exceed elapsed match time".to_owned());
         }
 
-        if self
-            .changes
-            .iter()
-            .any(|change| change.elapsed_match_seconds > self.elapsed_match_seconds)
-        {
-            return Err("possession history cannot extend beyond elapsed match time".to_owned());
+        for change in &self.changes {
+            if change.elapsed_match_seconds > self.elapsed_match_seconds {
+                return Err(
+                    "possession history cannot extend beyond elapsed match time".to_owned(),
+                );
+            }
+            Self::validate_state(
+                change.phase_before,
+                change.team_before,
+                change.player_before,
+                teams,
+            )
+            .map_err(|error| format!("invalid historical before-state: {error}"))?;
+            Self::validate_state(
+                change.phase_after,
+                change.team_after,
+                change.player_after,
+                teams,
+            )
+            .map_err(|error| format!("invalid historical after-state: {error}"))?;
         }
 
         if self
@@ -178,6 +192,53 @@ impl Possession {
             .any(|pair| pair[0].elapsed_match_seconds > pair[1].elapsed_match_seconds)
         {
             return Err("possession history must be chronological".to_owned());
+        }
+
+        let mut expected_before = (
+            PossessionPhase::None,
+            None,
+            None,
+        );
+        for change in &self.changes {
+            let actual_before = (
+                change.phase_before,
+                change.team_before,
+                change.player_before,
+            );
+            if actual_before != expected_before {
+                return Err("possession history contains a broken state chain".to_owned());
+            }
+            expected_before = (
+                change.phase_after,
+                change.team_after,
+                change.player_after,
+            );
+        }
+
+        if expected_before != (self.phase, self.team_id, self.player_id) {
+            return Err("possession history does not match the current state".to_owned());
+        }
+
+        if self.phase == PossessionPhase::Controlled {
+            let reset_time = self
+                .changes
+                .iter()
+                .rev()
+                .find(|change| {
+                    change.phase_after == PossessionPhase::Controlled
+                        && (change.phase_before != PossessionPhase::Controlled
+                            || change.team_before != change.team_after)
+                })
+                .map(|change| change.elapsed_match_seconds)
+                .ok_or_else(|| {
+                    "controlled possession is missing its history reset transition".to_owned()
+                })?;
+            let expected_duration = self.elapsed_match_seconds - reset_time;
+            if self.duration_seconds != expected_duration {
+                return Err(
+                    "possession duration does not match uninterrupted team control".to_owned(),
+                );
+            }
         }
 
         Ok(())
@@ -230,5 +291,28 @@ impl Possession {
         }
 
         Ok(())
+    }
+}
+
+
+#[cfg(test)]
+pub(crate) mod test_support {
+    use super::{Possession, PossessionChange, PossessionPhase};
+    use crate::domain::model::{PlayerId, TeamId};
+
+    pub(crate) fn with_history(
+        current: (PossessionPhase, Option<TeamId>, Option<PlayerId>),
+        elapsed_match_seconds: u64,
+        duration_seconds: u64,
+        changes: Vec<PossessionChange>,
+    ) -> Possession {
+        Possession {
+            phase: current.0,
+            team_id: current.1,
+            player_id: current.2,
+            elapsed_match_seconds,
+            duration_seconds,
+            changes,
+        }
     }
 }
