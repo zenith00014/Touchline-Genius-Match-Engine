@@ -167,3 +167,62 @@ fn second_yellow_card_sends_player_off() {
     assert_eq!(state.status(), PlayerMatchStatus::SentOff);
     assert_eq!(state.action(), PlayerActionState::Idle);
 }
+
+
+#[test]
+fn every_gameplay_update_is_rejected_after_player_leaves_the_pitch() {
+    for status in [
+        PlayerMatchStatus::Substituted,
+        PlayerMatchStatus::SentOff,
+        PlayerMatchStatus::Unavailable,
+    ] {
+        let mut state = PlayerMatchState::new(PlayerId(2), coordinates(40.0, 20.0), 75).unwrap();
+        state.set_status(status).unwrap();
+        let before = state.clone();
+
+        assert_eq!(state.update_position(coordinates(41.0, 21.0)), Err(PlayerStateError::PlayerNotOnPitch));
+        assert_eq!(state, before, "position update mutated state for {status:?}");
+        assert_eq!(state.set_movement_direction(MovementDirection::new(1.0, 0.0).unwrap()), Err(PlayerStateError::PlayerNotOnPitch));
+        assert_eq!(state, before, "movement update mutated state for {status:?}");
+        assert_eq!(state.set_action(PlayerActionState::Moving), Err(PlayerStateError::PlayerNotOnPitch));
+        assert_eq!(state, before, "action update mutated state for {status:?}");
+        assert_eq!(state.set_condition(50), Err(PlayerStateError::PlayerNotOnPitch));
+        assert_eq!(state, before, "condition update mutated state for {status:?}");
+        assert_eq!(state.record_yellow_card(), Err(PlayerStateError::PlayerNotOnPitch));
+        assert_eq!(state, before, "card update mutated state for {status:?}");
+    }
+}
+
+#[test]
+fn failed_mutations_are_atomic() {
+    let mut state = PlayerMatchState::new(PlayerId(3), coordinates(40.0, 20.0), 80).unwrap();
+    state.set_action(PlayerActionState::Carrying).unwrap();
+    state.set_movement_direction(MovementDirection::new(0.25, -0.5).unwrap()).unwrap();
+    let before = state.clone();
+
+    assert_eq!(state.update_position(coordinates(106.0, 20.0)), Err(PlayerStateError::PositionOutsidePitch));
+    assert_eq!(state, before);
+    assert_eq!(state.set_movement_direction(MovementDirection { x: f32::INFINITY, y: 0.0 }), Err(PlayerStateError::InvalidMovementDirection));
+    assert_eq!(state, before);
+    assert_eq!(state.set_condition(101), Err(PlayerStateError::InvalidCondition(101)));
+    assert_eq!(state, before);
+    assert_eq!(state.set_status(PlayerMatchStatus::Substituted).and_then(|_| state.set_status(PlayerMatchStatus::OnPitch)), Err(PlayerStateError::InvalidStatusTransition { from: PlayerMatchStatus::Substituted, to: PlayerMatchStatus::OnPitch }));
+    assert_eq!(state.status(), PlayerMatchStatus::Substituted);
+    assert_eq!(state.action(), PlayerActionState::Idle);
+    assert_eq!(state.movement_direction(), MovementDirection::STATIONARY);
+}
+
+#[test]
+fn second_yellow_clears_both_action_and_movement_and_blocks_further_updates() {
+    let mut state = PlayerMatchState::new(PlayerId(4), coordinates(50.0, 34.0), 90).unwrap();
+    state.set_action(PlayerActionState::Defending).unwrap();
+    state.set_movement_direction(MovementDirection::new(-1.0, 0.5).unwrap()).unwrap();
+    state.record_yellow_card().unwrap();
+    state.record_yellow_card().unwrap();
+
+    assert_eq!(state.status(), PlayerMatchStatus::SentOff);
+    assert_eq!(state.action(), PlayerActionState::Idle);
+    assert_eq!(state.movement_direction(), MovementDirection::STATIONARY);
+    assert!(state.validate().is_ok());
+    assert_eq!(state.set_condition(10), Err(PlayerStateError::PlayerNotOnPitch));
+}
