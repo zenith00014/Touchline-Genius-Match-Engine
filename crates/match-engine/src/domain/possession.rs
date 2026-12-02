@@ -165,6 +165,10 @@ impl Possession {
             return Err("possession duration must be zero without controlled possession".to_owned());
         }
 
+        if self.duration_seconds > self.elapsed_match_seconds {
+            return Err("possession duration cannot exceed elapsed match time".to_owned());
+        }
+
         if self
             .changes
             .iter()
@@ -198,18 +202,26 @@ impl Possession {
                     "controlled possession requires a controlling player".to_owned()
                 })?;
 
-                let matching_teams: Vec<&Team> =
-                    teams.iter().filter(|team| team.id == team_id).collect();
-                if matching_teams.len() != 1 {
+                if teams.iter().filter(|team| team.id == team_id).count() != 1 {
                     return Err("controlling team must match exactly one supplied team".to_owned());
                 }
 
-                let owning_teams: Vec<&Team> = teams
+                let controlled_team = teams
+                    .iter()
+                    .find(|team| team.id == team_id)
+                    .ok_or_else(|| "controlling team was not found".to_owned())?;
+                let player_count_in_team = controlled_team
+                    .squad
+                    .iter()
+                    .filter(|player| player.id == player_id)
+                    .count();
+                let player_owner_count = teams
                     .iter()
                     .filter(|team| team.squad.iter().any(|player| player.id == player_id))
-                    .collect();
-                if owning_teams.len() != 1 || owning_teams[0].id != team_id {
-                    return Err("controlling player must belong to the controlling team".to_owned());
+                    .count();
+
+                if player_count_in_team != 1 || player_owner_count != 1 {
+                    return Err("controlling player must belong uniquely to the controlling team".to_owned());
                 }
             }
             PossessionPhase::Contested | PossessionPhase::Loose | PossessionPhase::None => {
