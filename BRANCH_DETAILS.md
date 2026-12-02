@@ -20,6 +20,7 @@ The Agent 11 coordinator branch is registered below. The ten developer feature b
 | Branch | Purpose | Created (UTC) | Base main commit | Latest main sync (UTC / commit) | Status | PR / merge commit / notes |
 |---|---|---|---|---|---|---|
 | `feature/agent-11-head-coordinator` | Agent 11 coordination instructions and ten append-only agent communication logs | 2026-12-02 | `f00f067878fdd6476dfdf2dbb5aca551e93784b1` | 2026-12-02 / `f00f067878fdd6476dfdf2dbb5aca551e93784b1` | Active | Head-agent branch; `AGENT_11.md`, `agent_chat/A1.md`–`agent_chat/A10.md` |
+| `feature/ball-state` | A2 ball position, height, velocity, movement state, last touch, validation | 2026-12-03 | `4873bae07666e355577b4a49dc947c8934bc5cc1` | 2026-12-03 / `4873bae07666e355577b4a49dc947c8934bc5cc1` | Active | Created during A11 audit; implementation not started |
 
 ## Entry template
 
