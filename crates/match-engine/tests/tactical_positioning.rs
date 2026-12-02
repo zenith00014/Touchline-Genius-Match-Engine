@@ -453,3 +453,338 @@ fn exhaustively_positions_every_valid_formation_and_tactical_extreme() {
         }
     }
 }
+
+
+fn line_mean_x(targets: &[TargetPosition], line: PositioningLine) -> f32 {
+    let positions: Vec<f32> = targets
+        .iter()
+        .filter(|target| target.line == line)
+        .map(|target| target.position.x_meters)
+        .collect();
+    assert!(!positions.is_empty());
+    positions.iter().sum::<f32>() / positions.len() as f32
+}
+
+#[test]
+fn positional_suitability_and_player_id_determine_lane_assignment() {
+    let targets = generate_target_positions(
+        &default_team(),
+        TacticalPhase::Attacking,
+        AttackingDirection::LeftToRight,
+    )
+    .unwrap();
+
+    // Centre-backs precede full-backs for defence; central midfield roles
+    // precede wide roles; strikers precede wingers for the attack line.
+    // Within each priority, IDs are stable and the centre lanes are filled first.
+    assert_eq!(
+        players_in_lateral_order(&targets, PositioningLine::Defence),
+        vec![PlayerId(2), PlayerId(3), PlayerId(4), PlayerId(5)]
+    );
+    assert_eq!(
+        players_in_lateral_order(&targets, PositioningLine::Midfield),
+        vec![PlayerId(7), PlayerId(6), PlayerId(8)]
+    );
+    assert_eq!(
+        players_in_lateral_order(&targets, PositioningLine::Attack),
+        vec![PlayerId(11), PlayerId(10), PlayerId(9)]
+    );
+}
+
+#[test]
+fn every_formation_and_tactical_extreme_preserves_longitudinal_line_spacing() {
+    let mentalities = [
+        Mentality::VeryCautious,
+        Mentality::Cautious,
+        Mentality::Balanced,
+        Mentality::Attacking,
+        Mentality::VeryAttacking,
+    ];
+
+    for defenders in 1..=8 {
+        for midfielders in 1..=(9 - defenders) {
+            let forwards = 10 - defenders - midfielders;
+            if forwards == 0 {
+                continue;
+            }
+            let formation = Formation {
+                defenders,
+                midfielders,
+                forwards,
+            };
+            let mut team = make_team(formation);
+
+            for mentality in mentalities {
+                for width in [1, 20] {
+                    for defensive_line in [1, 20] {
+                        team.tactics.mentality = mentality;
+                        team.tactics.width = width;
+                        team.tactics.defensive_line = defensive_line;
+
+                        for phase in [TacticalPhase::Attacking, TacticalPhase::Defensive] {
+                            for direction in [
+                                AttackingDirection::LeftToRight,
+                                AttackingDirection::RightToLeft,
+                            ] {
+                                let targets =
+                                    generate_target_positions(&team, phase, direction).unwrap();
+                                let goalkeeper = line_mean_x(
+                                    &targets,
+                                    PositioningLine::Goalkeeper,
+                                );
+                                let defence =
+                                    line_mean_x(&targets, PositioningLine::Defence);
+                                let midfield =
+                                    line_mean_x(&targets, PositioningLine::Midfield);
+                                let attack = line_mean_x(&targets, PositioningLine::Attack);
+
+                                match direction {
+                                    AttackingDirection::LeftToRight => {
+                                        assert!(goalkeeper < defence);
+                                        assert!(defence < midfield);
+                                        assert!(midfield < attack);
+                                    }
+                                    AttackingDirection::RightToLeft => {
+                                        assert!(goalkeeper > defence);
+                                        assert!(defence > midfield);
+                                        assert!(midfield > attack);
+                                    }
+                                }
+                                assert!(targets.iter().all(|target| {
+                                    target.position.x_meters.is_finite()
+                                        && target.position.y_meters.is_finite()
+                                }));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn width_changes_lateral_spacing_without_changing_longitudinal_targets() {
+    let mut narrow_team = default_team();
+    narrow_team.tactics.width = 1;
+    let mut wide_team = narrow_team.clone();
+    wide_team.tactics.width = 20;
+
+    for phase in [TacticalPhase::Attacking, TacticalPhase::Defensive] {
+        for direction in [
+            AttackingDirection::LeftToRight,
+            AttackingDirection::RightToLeft,
+        ] {
+            let narrow =
+                generate_target_positions(&narrow_team, phase, direction).unwrap();
+            let wide = generate_target_positions(&wide_team, phase, direction).unwrap();
+
+            for narrow_target in &narrow {
+                let wide_target = target_for(&wide, narrow_target.player_id);
+                assert_eq!(
+                    narrow_target.position.x_meters,
+                    wide_target.position.x_meters
+                );
+                if narrow_target.line == PositioningLine::Goalkeeper {
+                    assert_eq!(
+                        narrow_target.position,
+                        wide_target.position,
+                        "goalkeeper position must not depend on width"
+                    );
+                } else {
+                    let line_count = narrow
+                        .iter()
+                        .filter(|target| target.line == narrow_target.line)
+                        .count();
+                    if line_count == 1 {
+                        assert_eq!(
+                            narrow_target.position.y_meters,
+                            wide_target.position.y_meters
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn goalkeeper_position_is_independent_of_formation_and_width() {
+    let reference_team = default_team();
+    let reference = generate_target_positions(
+        &reference_team,
+        TacticalPhase::Attacking,
+        AttackingDirection::LeftToRight,
+    )
+    .unwrap();
+    let reference_goalkeeper = reference
+        .iter()
+        .find(|target| target.line == PositioningLine::Goalkeeper)
+        .unwrap();
+
+    for defenders in 1..=8 {
+        for midfielders in 1..=(9 - defenders) {
+            let forwards = 10 - defenders - midfielders;
+            if forwards == 0 {
+                continue;
+            }
+            for width in [1, 20] {
+                let mut team = make_team(Formation {
+                    defenders,
+                    midfielders,
+                    forwards,
+                });
+                team.tactics.width = width;
+                let targets = generate_target_positions(
+                    &team,
+                    TacticalPhase::Attacking,
+                    AttackingDirection::LeftToRight,
+                )
+                .unwrap();
+                let goalkeeper = targets
+                    .iter()
+                    .find(|target| target.line == PositioningLine::Goalkeeper)
+                    .unwrap();
+
+                assert_eq!(goalkeeper.player_id, reference_goalkeeper.player_id);
+                assert_eq!(goalkeeper.position, reference_goalkeeper.position);
+            }
+        }
+    }
+}
+
+#[test]
+fn malformed_team_rosters_and_formations_are_rejected() {
+    let mut invalid = default_team();
+    invalid.tactics.formation = Formation {
+        defenders: 0,
+        midfielders: 5,
+        forwards: 5,
+    };
+    assert!(generate_target_positions(
+        &invalid,
+        TacticalPhase::Attacking,
+        AttackingDirection::LeftToRight,
+    )
+    .is_err());
+
+    let mut invalid = default_team();
+    invalid.tactics.formation = Formation {
+        defenders: 4,
+        midfielders: 4,
+        forwards: 4,
+    };
+    assert!(generate_target_positions(
+        &invalid,
+        TacticalPhase::Attacking,
+        AttackingDirection::LeftToRight,
+    )
+    .is_err());
+
+    let mut invalid = default_team();
+    invalid.starting_xi[10] = invalid.starting_xi[9];
+    assert!(generate_target_positions(
+        &invalid,
+        TacticalPhase::Attacking,
+        AttackingDirection::LeftToRight,
+    )
+    .is_err());
+
+    let mut invalid = default_team();
+    invalid.starting_xi[10] = PlayerId(99);
+    assert!(generate_target_positions(
+        &invalid,
+        TacticalPhase::Attacking,
+        AttackingDirection::LeftToRight,
+    )
+    .is_err());
+
+    let mut invalid = default_team();
+    invalid.squad[10].id = invalid.squad[9].id;
+    assert!(generate_target_positions(
+        &invalid,
+        TacticalPhase::Attacking,
+        AttackingDirection::LeftToRight,
+    )
+    .is_err());
+
+    let mut invalid = default_team();
+    invalid.squad[1].position = PlayerPosition::Goalkeeper;
+    assert!(generate_target_positions(
+        &invalid,
+        TacticalPhase::Attacking,
+        AttackingDirection::LeftToRight,
+    )
+    .is_err());
+
+    let mut invalid = default_team();
+    invalid.squad[0].position = PlayerPosition::Striker;
+    assert!(generate_target_positions(
+        &invalid,
+        TacticalPhase::Attacking,
+        AttackingDirection::LeftToRight,
+    )
+    .is_err());
+}
+
+#[test]
+fn every_numeric_tactical_setting_accepts_one_to_twenty_only() {
+    for value in [1, 20] {
+        let mut team = default_team();
+        team.tactics.tempo = value;
+        assert!(generate_target_positions(
+            &team,
+            TacticalPhase::Attacking,
+            AttackingDirection::LeftToRight,
+        )
+        .is_ok());
+
+        let mut team = default_team();
+        team.tactics.width = value;
+        assert!(generate_target_positions(
+            &team,
+            TacticalPhase::Attacking,
+            AttackingDirection::LeftToRight,
+        )
+        .is_ok());
+
+        let mut team = default_team();
+        team.tactics.defensive_line = value;
+        assert!(generate_target_positions(
+            &team,
+            TacticalPhase::Attacking,
+            AttackingDirection::LeftToRight,
+        )
+        )
+        .is_ok();
+    }
+
+    for value in [0, 21] {
+        let mut team = default_team();
+        team.tactics.tempo = value;
+        assert!(generate_target_positions(
+            &team,
+            TacticalPhase::Attacking,
+            AttackingDirection::LeftToRight,
+        )
+        .is_err());
+
+        let mut team = default_team();
+        team.tactics.width = value;
+        assert!(generate_target_positions(
+            &team,
+            TacticalPhase::Attacking,
+            AttackingDirection::LeftToRight,
+        )
+        .is_err());
+
+        let mut team = default_team();
+        team.tactics.defensive_line = value;
+        assert!(generate_target_positions(
+            &team,
+            TacticalPhase::Attacking,
+            AttackingDirection::LeftToRight,
+        )
+        .is_err());
+    }
+}
