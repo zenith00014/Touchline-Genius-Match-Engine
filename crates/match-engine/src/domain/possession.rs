@@ -44,6 +44,10 @@ pub struct Possession {
     duration_seconds: u64,
     elapsed_match_seconds: u64,
     changes: Vec<PossessionChange>,
+    // Owner IDs captured only after set_state validates them against that
+    // transition's roster. This preserves historical ownership validity even
+    // after a player is removed from the current squad.
+    validated_history_owners: Vec<(Option<TeamId>, Option<PlayerId>)>,
 }
 
 impl Possession {
@@ -127,6 +131,7 @@ impl Possession {
         self.team_id = team_id;
         self.player_id = player_id;
         self.changes.push(change);
+        self.validated_history_owners.push((team_id, player_id));
         Ok(())
     }
 
@@ -157,11 +162,11 @@ impl Possession {
     /// Validates the current state against the supplied team rosters and checks
     /// the structural integrity of the recorded history.
     ///
-    /// Current controller membership is checked against `teams`. Historical
-    /// transitions retain team/player IDs but do not snapshot rosters, so their
-    /// ownership shape is checked without requiring former controllers to
-    /// remain in the current squad. This permits substitutions and roster
-    /// maintenance without rewriting past possession events.
+    /// Current controller membership is checked against `teams`. Each
+    /// historical after-state retains the owner IDs that were validated when
+    /// the transition was recorded, so former controllers need not remain in
+    /// the current squad. This permits substitutions and roster maintenance
+    /// without rewriting past possession events.
     pub fn validate(&self, teams: &[Team]) -> Result<(), String> {
         Self::validate_state(self.phase, self.team_id, self.player_id, teams)?;
 
@@ -173,7 +178,18 @@ impl Possession {
             return Err("possession duration cannot exceed elapsed match time".to_owned());
         }
 
-        for change in &self.changes {
+        if self.validated_history_owners.len() != self.changes.len() {
+            return Err("possession history ownership metadata is incomplete".to_owned());
+        }
+
+        for (change, validated_owner) in self
+            .changes
+            .iter()
+            .zip(&self.validated_history_owners)
+        {
+            if *validated_owner != (change.team_after, change.player_after) {
+                return Err("historical owner metadata does not match its transition".to_owned());
+            }
             if change.elapsed_match_seconds > self.elapsed_match_seconds {
                 return Err(
                     "possession history cannot extend beyond elapsed match time".to_owned(),
@@ -339,6 +355,11 @@ pub(crate) mod test_support {
         duration_seconds: u64,
         changes: Vec<PossessionChange>,
     ) -> Possession {
+        let validated_history_owners = changes
+            .iter()
+            .map(|change| (change.team_after, change.player_after))
+            .collect();
+
         Possession {
             phase: current.0,
             team_id: current.1,
@@ -346,6 +367,7 @@ pub(crate) mod test_support {
             elapsed_match_seconds,
             duration_seconds,
             changes,
+            validated_history_owners,
         }
     }
 }
