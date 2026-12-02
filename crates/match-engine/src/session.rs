@@ -61,9 +61,9 @@ impl Error for SessionError {}
 
 #[derive(Clone, Debug)]
 pub struct MatchSession {
-    pub id: u64,
-    pub home_team: Team,
-    pub away_team: Team,
+    id: u64,
+    home_team: Team,
+    away_team: Team,
     status: MatchStatus,
     clock: MatchClock,
     score: MatchScore,
