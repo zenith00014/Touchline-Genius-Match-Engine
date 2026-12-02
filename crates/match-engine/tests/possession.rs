@@ -876,3 +876,31 @@ fn every_uncontrolled_phase_rejects_any_owner_combination() {
         }
     }
 }
+
+
+#[test]
+fn rejects_historical_owner_metadata_that_disagrees_with_the_transition() {
+    let home = team(1, &[10, 11]);
+    let teams = [home.clone()];
+    let inconsistent = test_support::with_history_and_validated_owners(
+        (
+            PossessionPhase::Controlled,
+            Some(home.id),
+            Some(PlayerId(10)),
+        ),
+        5,
+        5,
+        vec![change(
+            0,
+            PossessionPhase::None,
+            PossessionPhase::Controlled,
+            None,
+            Some(home.id),
+            None,
+            Some(PlayerId(10)),
+        )],
+        vec![(Some(home.id), Some(PlayerId(11)))],
+    );
+
+    assert!(inconsistent.validate(&teams).is_err());
+}
