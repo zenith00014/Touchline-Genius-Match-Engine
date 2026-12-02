@@ -10,6 +10,10 @@ pub const PITCH_LENGTH_METERS: f32 = 105.0;
 pub const PITCH_WIDTH_METERS: f32 = 68.0;
 
 /// The team's phase of play when target positions are calculated.
+///
+/// Attacking positions use a higher longitudinal progress than defensive
+/// positions; the same formation, mentality, and tactical settings are used
+/// for both phases.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TacticalPhase {
     Attacking,
@@ -17,6 +21,9 @@ pub enum TacticalPhase {
 }
 
 /// The direction in which the team is attacking.
+///
+/// `LeftToRight` maps attacking progress to increasing x; `RightToLeft`
+/// mirrors x across the 105 m pitch length. Lateral y coordinates are unchanged.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AttackingDirection {
     /// The team attacks from x = 0 m toward x = 105 m.
@@ -26,6 +33,9 @@ pub enum AttackingDirection {
 }
 
 /// Broad lateral area occupied by a target position.
+///
+/// Areas use the fixed pitch y-axis, not the team's attacking direction:
+/// low y is `Left`, high y is `Right`, and the middle third is `Central`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PitchArea {
     Left,
@@ -34,6 +44,10 @@ pub enum PitchArea {
 }
 
 /// The formation line assigned to a starting player.
+///
+/// Outfield line counts come directly from the validated formation. Players
+/// are assigned by positional suitability, then ascending player ID as a
+/// deterministic tie-breaker.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PositioningLine {
     Goalkeeper,
@@ -74,11 +88,19 @@ impl Error for PositioningError {}
 ///
 /// Coordinates and pitch dimensions are expressed in metres. The x-axis runs
 /// along the 105 m pitch length and the y-axis runs along its 68 m width.
-/// Higher width settings spread each formation line farther across the pitch;
-/// higher defensive-line settings move the outfield shape toward the opponent's
-/// goal. Attacking and defensive phases shift the full outfield shape forward
-/// and backward respectively. The function is deterministic and does not
-/// mutate the team or any match state.
+/// Higher width settings spread each multi-player formation line farther
+/// across the pitch; higher defensive-line settings move the outfield shape
+/// toward the opponent's goal. Width and defensive-line settings are validated
+/// in the inclusive range 1..=20. Mentality has five ordered values from
+/// `VeryCautious` through `VeryAttacking`. Attacking and defensive phases shift
+/// the outfield shape forward and backward respectively.
+///
+/// The goalkeeper is always placed on the centre of the pitch width; its
+/// longitudinal target depends on phase, mentality, and defensive-line setting,
+/// but not formation or width. For each outfield line, suitable players are
+/// ordered by position priority and player ID, then assigned to lanes from the
+/// centre outward. The function is deterministic and does not mutate the team
+/// or any match state.
 pub fn generate_target_positions(
     team: &Team,
     phase: TacticalPhase,
@@ -190,6 +212,7 @@ fn take_line<'a>(
     remaining.drain(..count).collect()
 }
 
+// Lower values indicate a better positional fit for the requested formation line.
 fn centrality_priority(position: PlayerPosition, line: PositioningLine) -> u8 {
     match line {
         PositioningLine::Goalkeeper => 0,
@@ -237,6 +260,8 @@ fn base_progress(phase: TacticalPhase, line: PositioningLine) -> f32 {
     }
 }
 
+// Assign the most position-suitable players to the centre lanes first. Equal
+// suitability is resolved by PlayerId before the symmetric centre-out lane order.
 fn append_line(
     targets: &mut Vec<TargetPosition>,
     mut players: Vec<&Player>,
