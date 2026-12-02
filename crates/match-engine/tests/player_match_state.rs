@@ -82,6 +82,25 @@ fn updates_position_and_direction_only_with_valid_values() {
         MovementDirection::new(f32::NAN, 0.0).unwrap_err(),
         PlayerStateError::InvalidMovementDirection
     );
+    for (x, y) in [
+        (f32::INFINITY, 0.0),
+        (f32::NEG_INFINITY, 0.0),
+        (0.0, f32::INFINITY),
+        (0.0, f32::NEG_INFINITY),
+        (-1.01, 0.0),
+        (1.01, 0.0),
+        (0.0, -1.01),
+        (0.0, 1.01),
+    ] {
+        assert_eq!(
+            MovementDirection::new(x, y),
+            Err(PlayerStateError::InvalidMovementDirection),
+            "accepted invalid direction ({x}, {y})"
+        );
+    }
+    for (x, y) in [(-1.0, -1.0), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0)] {
+        assert!(MovementDirection::new(x, y).is_ok());
+    }
 }
 
 #[test]
@@ -439,7 +458,6 @@ fn accepts_all_pitch_edges_and_rejects_values_immediately_outside() {
             "invalid coordinate accepted: {position:?}"
         );
     }
-
 }
 
 #[test]
@@ -482,7 +500,9 @@ fn unavailable_player_can_resume_and_then_complete_normal_gameplay_updates() {
 
     state.set_status(PlayerMatchStatus::OnPitch).unwrap();
     state.update_position(coordinates(105.0, 68.0)).unwrap();
-    state.set_movement_direction(MovementDirection::new(-1.0, 1.0).unwrap()).unwrap();
+    state
+        .set_movement_direction(MovementDirection::new(-1.0, 1.0).unwrap())
+        .unwrap();
     state.set_action(PlayerActionState::Moving).unwrap();
     state.set_condition(49).unwrap();
     assert_eq!(state.position(), coordinates(105.0, 68.0));
