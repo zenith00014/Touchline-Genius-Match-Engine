@@ -1,5 +1,5 @@
-use crate::model::Team;
-use crate::session::{MatchSession, MatchSetupError};
+use crate::domain::model::Team;
+use crate::simulation::session::{MatchSession, MatchSetupError};
 
 /// Entry point for creating isolated match simulations.
 pub struct MatchEngine;

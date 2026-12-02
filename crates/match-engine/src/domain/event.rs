@@ -1,4 +1,4 @@
-use crate::model::{PlayerId, TeamId};
+use crate::domain::model::{PlayerId, TeamId};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MatchPeriod {

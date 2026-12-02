@@ -1,9 +1,9 @@
 use std::error::Error;
 use std::fmt::{Display, Formatter};
 
-use crate::event::{Coordinates, EventType, MatchEvent, MatchPeriod};
-use crate::model::{PlayerId, Team, TeamId};
-use crate::random::SplitMix64;
+use crate::domain::event::{Coordinates, EventType, MatchEvent, MatchPeriod};
+use crate::domain::model::{PlayerId, Team, TeamId};
+use crate::simulation::random::SplitMix64;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MatchStatus {
@@ -90,10 +90,7 @@ impl MatchSession {
             home_team,
             away_team,
             status: MatchStatus::Scheduled,
-            clock: MatchClock {
-                minute: 0,
-                period: MatchPeriod::FirstHalf,
-            },
+            clock: MatchClock { minute: 0, period: MatchPeriod::FirstHalf },
             score: MatchScore::default(),
             events: Vec::new(),
             seed,
@@ -101,37 +98,14 @@ impl MatchSession {
         })
     }
 
-    pub fn id(&self) -> u64 {
-        self.id
-    }
-
-    pub fn home_team(&self) -> &Team {
-        &self.home_team
-    }
-
-    pub fn away_team(&self) -> &Team {
-        &self.away_team
-    }
-
-    pub fn status(&self) -> MatchStatus {
-        self.status
-    }
-
-    pub fn clock(&self) -> MatchClock {
-        self.clock
-    }
-
-    pub fn score(&self) -> MatchScore {
-        self.score
-    }
-
-    pub fn events(&self) -> &[MatchEvent] {
-        &self.events
-    }
-
-    pub fn seed(&self) -> u64 {
-        self.seed
-    }
+    pub fn id(&self) -> u64 { self.id }
+    pub fn home_team(&self) -> &Team { &self.home_team }
+    pub fn away_team(&self) -> &Team { &self.away_team }
+    pub fn status(&self) -> MatchStatus { self.status }
+    pub fn clock(&self) -> MatchClock { self.clock }
+    pub fn score(&self) -> MatchScore { self.score }
+    pub fn events(&self) -> &[MatchEvent] { &self.events }
+    pub fn seed(&self) -> u64 { self.seed }
 
     pub fn next_random_u64(&mut self) -> u64 {
         self.random.next_u64()
@@ -265,45 +239,26 @@ impl MatchSession {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{
-        Player, PlayerAttributes, PlayerPosition, Tactics,
-    };
+    use crate::domain::model::{Player, PlayerAttributes, PlayerPosition, Tactics};
 
     fn sample_team(id: TeamId, offset: u16, name: &str) -> Team {
         let positions = [
-            PlayerPosition::Goalkeeper,
-            PlayerPosition::FullBack,
-            PlayerPosition::CentreBack,
-            PlayerPosition::CentreBack,
-            PlayerPosition::FullBack,
-            PlayerPosition::CentralMidfielder,
-            PlayerPosition::DefensiveMidfielder,
-            PlayerPosition::CentralMidfielder,
-            PlayerPosition::Winger,
-            PlayerPosition::Striker,
-            PlayerPosition::Winger,
+            PlayerPosition::Goalkeeper, PlayerPosition::FullBack, PlayerPosition::CentreBack,
+            PlayerPosition::CentreBack, PlayerPosition::FullBack, PlayerPosition::CentralMidfielder,
+            PlayerPosition::DefensiveMidfielder, PlayerPosition::CentralMidfielder,
+            PlayerPosition::Winger, PlayerPosition::Striker, PlayerPosition::Winger,
         ];
-        let squad: Vec<Player> = positions
-            .iter()
-            .enumerate()
-            .map(|(index, position)| Player {
-                id: PlayerId(offset + index as u16 + 1),
-                name: format!("{name} Player {}", index + 1),
-                shirt_number: index as u8 + 1,
-                position: *position,
-                attributes: PlayerAttributes::default(),
-                condition: 100,
-            })
-            .collect();
+        let squad: Vec<Player> = positions.iter().enumerate().map(|(index, position)| Player {
+            id: PlayerId(offset + index as u16 + 1),
+            name: format!("{name} Player {}", index + 1),
+            shirt_number: index as u8 + 1,
+            position: *position,
+            attributes: PlayerAttributes::default(),
+            condition: 100,
+        }).collect();
         let starting_xi = squad.iter().map(|player| player.id).collect();
 
-        Team {
-            id,
-            name: name.to_owned(),
-            squad,
-            starting_xi,
-            tactics: Tactics::default(),
-        }
+        Team { id, name: name.to_owned(), squad, starting_xi, tactics: Tactics::default() }
     }
 
     #[test]
@@ -313,16 +268,12 @@ mod tests {
         let mut session = MatchSession::new(1, home, away, 17).unwrap();
 
         session.start().unwrap();
-        for _ in 0..45 {
-            session.advance_minute().unwrap();
-        }
+        for _ in 0..45 { session.advance_minute().unwrap(); }
         assert_eq!(session.status, MatchStatus::HalfTime);
         assert_eq!(session.clock.minute, 45);
 
         session.resume_second_half().unwrap();
-        for _ in 0..45 {
-            session.advance_minute().unwrap();
-        }
+        for _ in 0..45 { session.advance_minute().unwrap(); }
         assert_eq!(session.status, MatchStatus::FullTime);
         assert_eq!(session.clock.minute, 90);
         assert_eq!(session.events.len(), 4);
@@ -339,17 +290,7 @@ mod tests {
         let mut session = MatchSession::new(1, home, away, 17).unwrap();
         session.start().unwrap();
 
-        session
-            .record_event(
-                EventType::Goal,
-                Some(TeamId(1)),
-                Some(PlayerId(1)),
-                None,
-                None,
-                None,
-            )
-            .unwrap();
-
+        session.record_event(EventType::Goal, Some(TeamId(1)), Some(PlayerId(1)), None, None, None).unwrap();
         assert_eq!(session.score, MatchScore { home: 1, away: 0 });
         assert_eq!(session.events[1].sequence, 2);
     }
