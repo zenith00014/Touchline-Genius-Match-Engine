@@ -386,11 +386,23 @@ fn attacking_progress_is_bounded_and_directionally_mirrored_at_edges() {
 
 
 fn next_up(value: f32) -> f32 {
-    f32::from_bits(value.to_bits() + 1)
+    if value == 0.0 {
+        f32::from_bits(1)
+    } else if value.is_sign_positive() {
+        f32::from_bits(value.to_bits() + 1)
+    } else {
+        f32::from_bits(value.to_bits() - 1)
+    }
 }
 
 fn next_down(value: f32) -> f32 {
-    f32::from_bits(value.to_bits() - 1)
+    if value == 0.0 {
+        -f32::from_bits(1)
+    } else if value.is_sign_positive() {
+        f32::from_bits(value.to_bits() - 1)
+    } else {
+        f32::from_bits(value.to_bits() + 1)
+    }
 }
 
 #[test]
