@@ -62,11 +62,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     session.start()?;
 
     println!("Touchline Genius Match Engine");
-    println!("{} vs {}", session.home_team.name, session.away_team.name);
-    println!("Match status: {:?}", session.status);
-    println!("Kick-off event recorded: {}", session.events.len());
+    println!("{} vs {}", session.home_team().name, session.away_team().name);
+    println!("Match status: {:?}", session.status());
+    println!("Kick-off event recorded: {}", session.events().len());
     println!("Seed: {}", session.seed());
-    println!("Score: {} - {}", session.score.home, session.score.away);
+    println!("Score: {} - {}", session.score().home, session.score().away);
     println!("Gameplay simulation is the next implementation stage.");
 
     Ok(())
