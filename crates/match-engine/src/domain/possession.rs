@@ -88,8 +88,8 @@ impl Possession {
     /// Replaces the current possession state after checking team/player identity.
     ///
     /// A controlled state requires a team and a player who belongs to that
-    /// team's squad. Other phases require both IDs to be absent. The supplied
-    /// teams are read-only roster context; no team or player is modified.
+    /// team's current squad. Other phases require both IDs to be absent. The
+    /// supplied teams are read-only roster context; no team or player is modified.
     ///
     /// Repeating the exact current state is a no-op and does not add history.
     pub fn set_state(
@@ -152,7 +152,14 @@ impl Possession {
         Ok(())
     }
 
-    /// Validates the current state against the supplied team rosters.
+    /// Validates the current state against the supplied team rosters and checks
+    /// the structural integrity of the recorded history.
+    ///
+    /// Current controller membership is checked against `teams`. Historical
+    /// transitions retain team/player IDs but do not snapshot rosters, so their
+    /// ownership shape is checked without requiring former controllers to
+    /// remain in the current squad. This permits substitutions and roster
+    /// maintenance without rewriting past possession events.
     pub fn validate(&self, teams: &[Team]) -> Result<(), String> {
         Self::validate_state(self.phase, self.team_id, self.player_id, teams)?;
 
@@ -170,18 +177,16 @@ impl Possession {
                     "possession history cannot extend beyond elapsed match time".to_owned(),
                 );
             }
-            Self::validate_state(
+            Self::validate_history_state(
                 change.phase_before,
                 change.team_before,
                 change.player_before,
-                teams,
             )
             .map_err(|error| format!("invalid historical before-state: {error}"))?;
-            Self::validate_state(
+            Self::validate_history_state(
                 change.phase_after,
                 change.team_after,
                 change.player_after,
-                teams,
             )
             .map_err(|error| format!("invalid historical after-state: {error}"))?;
         }
@@ -237,6 +242,30 @@ impl Possession {
             }
         }
 
+        Ok(())
+    }
+
+    fn validate_history_state(
+        phase: PossessionPhase,
+        team_id: Option<TeamId>,
+        player_id: Option<PlayerId>,
+    ) -> Result<(), String> {
+        match phase {
+            PossessionPhase::Controlled => {
+                if team_id.is_none() || player_id.is_none() {
+                    return Err(
+                        "historical controlled possession requires a team and player".to_owned(),
+                    );
+                }
+            }
+            PossessionPhase::Contested | PossessionPhase::Loose | PossessionPhase::None => {
+                if team_id.is_some() || player_id.is_some() {
+                    return Err(
+                        "historical non-controlled phases cannot have a team or player".to_owned(),
+                    );
+                }
+            }
+        }
         Ok(())
     }
 
