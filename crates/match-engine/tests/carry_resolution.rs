@@ -132,6 +132,7 @@ fn sprinting_changes_movement_and_success_probability() {
         position: Coordinates { x_meters: 22.0, y_meters: 30.0 },
         pressure: 0.3,
     });
+    normal.duration_seconds = 0.5;
     let mut sprint = normal;
     sprint.style = CarryStyle::Sprint;
 
