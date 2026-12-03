@@ -66,8 +66,12 @@ impl Display for SessionError {
             Self::RelatedPlayerNotInMatch => {
                 formatter.write_str("related event player does not belong to either match team")
             }
-            Self::ScoreOverflow => formatter.write_str("match score cannot exceed its numeric limit"),
-            Self::RuntimeState(message) => write!(formatter, "invalid match runtime state: {message}"),
+            Self::ScoreOverflow => {
+                formatter.write_str("match score cannot exceed its numeric limit")
+            }
+            Self::RuntimeState(message) => {
+                write!(formatter, "invalid match runtime state: {message}")
+            }
         }
     }
 }
@@ -171,13 +175,7 @@ impl MatchSession {
         player_id: Option<PlayerId>,
     ) -> Result<(), SessionError> {
         self.runtime_state
-            .set_possession(
-                phase,
-                team_id,
-                player_id,
-                &self.home_team,
-                &self.away_team,
-            )
+            .set_possession(phase, team_id, player_id, &self.home_team, &self.away_team)
             .map_err(|error| SessionError::RuntimeState(error.to_string()))
     }
 
@@ -305,12 +303,20 @@ impl MatchSession {
         let next_score = if event_type == EventType::Goal {
             match team_id {
                 Some(id) if id == self.home_team.id => Some(MatchScore {
-                    home: self.score.home.checked_add(1).ok_or(SessionError::ScoreOverflow)?,
+                    home: self
+                        .score
+                        .home
+                        .checked_add(1)
+                        .ok_or(SessionError::ScoreOverflow)?,
                     away: self.score.away,
                 }),
                 Some(id) if id == self.away_team.id => Some(MatchScore {
                     home: self.score.home,
-                    away: self.score.away.checked_add(1).ok_or(SessionError::ScoreOverflow)?,
+                    away: self
+                        .score
+                        .away
+                        .checked_add(1)
+                        .ok_or(SessionError::ScoreOverflow)?,
                 }),
                 _ => return Err(SessionError::UnknownTeam),
             }
@@ -415,7 +421,10 @@ mod tests {
         }
 
         assert_eq!(session.clock().minute, 3);
-        assert_eq!(session.runtime_state().possession().elapsed_match_seconds(), 180);
+        assert_eq!(
+            session.runtime_state().possession().elapsed_match_seconds(),
+            180
+        );
         assert_eq!(session.runtime_state().possession().duration_seconds(), 180);
     }
 
@@ -437,7 +446,10 @@ mod tests {
             )
             .unwrap();
 
-        assert_eq!(session.events().last().unwrap().related_player_id, Some(PlayerId(101)));
+        assert_eq!(
+            session.events().last().unwrap().related_player_id,
+            Some(PlayerId(101))
+        );
     }
 
     #[test]
@@ -449,7 +461,14 @@ mod tests {
 
         for _ in 0..u8::MAX {
             session
-                .record_event(EventType::Goal, Some(TeamId(1)), Some(PlayerId(1)), None, None, None)
+                .record_event(
+                    EventType::Goal,
+                    Some(TeamId(1)),
+                    Some(PlayerId(1)),
+                    None,
+                    None,
+                    None,
+                )
                 .unwrap();
         }
 

@@ -14,9 +14,9 @@ use crate::domain::ball::{
     BallMovementState, BallPosition, BallState, BallStateError, BallVelocity,
 };
 use crate::domain::model::{PlayerId, Team, TeamId};
+use crate::domain::pitch::{PITCH_LENGTH_METERS, PITCH_WIDTH_METERS};
 use crate::domain::player_state::{PlayerMatchState, PlayerMatchStatus, PlayerStateError};
 use crate::domain::possession::{Possession, PossessionPhase};
-use crate::domain::pitch::{PITCH_LENGTH_METERS, PITCH_WIDTH_METERS};
 use crate::simulation::positioning::{
     generate_target_positions, AttackingDirection, PositioningError, TacticalPhase,
 };
@@ -98,11 +98,7 @@ impl MatchRuntimeState {
         players.sort_by_key(|state| state.player_id().0);
 
         let ball = BallState::new(
-            BallPosition::new(
-                PITCH_LENGTH_METERS / 2.0,
-                PITCH_WIDTH_METERS / 2.0,
-                0.0,
-            ),
+            BallPosition::new(PITCH_LENGTH_METERS / 2.0, PITCH_WIDTH_METERS / 2.0, 0.0),
             BallVelocity::ZERO,
             BallMovementState::Stationary,
             None,
@@ -154,10 +150,7 @@ impl MatchRuntimeState {
     }
 
     /// Mutable access is restricted to PlayerMatchState's validated update API.
-    pub fn player_state_mut(
-        &mut self,
-        player_id: PlayerId,
-    ) -> Option<&mut PlayerMatchState> {
+    pub fn player_state_mut(&mut self, player_id: PlayerId) -> Option<&mut PlayerMatchState> {
         self.players
             .iter_mut()
             .find(|state| state.player_id() == player_id)
@@ -243,9 +236,7 @@ impl MatchRuntimeState {
             .players
             .iter()
             .position(|state| state.player_id() == outgoing_player_id)
-            .ok_or_else(|| {
-                RuntimeStateError("outgoing player has no runtime state".to_owned())
-            })?;
+            .ok_or_else(|| RuntimeStateError("outgoing player has no runtime state".to_owned()))?;
         if !self.players[outgoing_index].is_on_pitch() {
             return Err(RuntimeStateError(
                 "outgoing player must be on the pitch".to_owned(),
@@ -349,9 +340,10 @@ impl MatchRuntimeState {
             let player_id = self.possession.controlling_player_id().ok_or_else(|| {
                 RuntimeStateError("controlled possession has no player".to_owned())
             })?;
-            let team_id = self.possession.current_team_id().ok_or_else(|| {
-                RuntimeStateError("controlled possession has no team".to_owned())
-            })?;
+            let team_id = self
+                .possession
+                .current_team_id()
+                .ok_or_else(|| RuntimeStateError("controlled possession has no team".to_owned()))?;
             let player = self.player_state(player_id).ok_or_else(|| {
                 RuntimeStateError("possession controller has no runtime player state".to_owned())
             })?;
@@ -446,11 +438,7 @@ mod tests {
                 condition: 100,
             })
             .collect();
-        let starting_xi = squad
-            .iter()
-            .take(11)
-            .map(|player| player.id)
-            .collect();
+        let starting_xi = squad.iter().take(11).map(|player| player.id).collect();
         Team {
             id,
             name: name.to_owned(),
@@ -578,18 +566,16 @@ mod tests {
             )
             .unwrap();
 
-        assert!(
-            state
-                .substitute_player(
-                    &home,
-                    outgoing,
-                    home.squad[11].id,
-                    state.player_state(outgoing).unwrap().position(),
-                    &home,
-                    &away,
-                )
-                .is_err()
-        );
+        assert!(state
+            .substitute_player(
+                &home,
+                outgoing,
+                home.squad[11].id,
+                state.player_state(outgoing).unwrap().position(),
+                &home,
+                &away,
+            )
+            .is_err());
         assert!(state.player_state(outgoing).unwrap().is_on_pitch());
     }
 }
