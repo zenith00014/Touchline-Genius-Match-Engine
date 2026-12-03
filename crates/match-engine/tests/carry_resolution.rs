@@ -1,21 +1,6 @@
-//! Integration tests for the isolated carry resolver.
-//! Domain modules are included directly because action-module registration is
-//! intentionally owned by the integration coordinator.
-#[path = "../src/domain/event.rs"]
-pub mod event;
-#[path = "../src/domain/model.rs"]
-pub mod model;
-
-mod domain {
-    pub use crate::event;
-    pub use crate::model;
-    pub mod pitch {
-        pub use touchline_match_engine::domain::pitch::*;
-    }
-}
-
-#[path = "../src/simulation/actions/carry.rs"]
-mod carry;
+//! Focused regression tests for the exported carry resolver.
+use touchline_match_engine::domain::{event, model};
+use touchline_match_engine::simulation::actions::carry;
 
 use carry::{resolve_carry, CarryError, CarryInput, CarryOutcome, CarryStyle, DefenderInput};
 use event::Coordinates;
@@ -120,7 +105,7 @@ fn failed_challenge_can_leave_a_loose_ball() {
     let carrier = player(1, 5);
     let defender = player(2, 20);
     let defender_position = Coordinates {
-        x_meters: 24.0,
+        x_meters: 22.0,
         y_meters: 34.0,
     };
     let mut input = base_input(&carrier);
