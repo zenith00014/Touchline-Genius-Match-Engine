@@ -565,16 +565,9 @@ mod tests {
         let incoming = home.squad[11].id;
         let position = state.player_state(outgoing).unwrap().position();
 
-        assert!(
-            state.substitute_player(
-                &stale_home,
-                outgoing,
-                incoming,
-                position,
-                &home,
-                &away,
-            ).is_err()
-        );
+        assert!(state
+            .substitute_player(&stale_home, outgoing, incoming, position, &home, &away,)
+            .is_err());
         assert!(state.player_state(incoming).is_none());
         assert!(state.player_state(outgoing).unwrap().is_on_pitch());
     }
