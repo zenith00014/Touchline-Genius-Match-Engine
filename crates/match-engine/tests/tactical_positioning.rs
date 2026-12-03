@@ -50,8 +50,10 @@ fn make_team(formation: Formation) -> Team {
         .collect();
 
     let starting_xi = squad.iter().map(|player| player.id).collect();
-    let mut tactics = Tactics::default();
-    tactics.formation = formation;
+    let tactics = Tactics {
+        formation,
+        ..Tactics::default()
+    };
 
     Team {
         id: TeamId(1),

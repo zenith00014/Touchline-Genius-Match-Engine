@@ -22,13 +22,15 @@ use event::Coordinates;
 use model::{Player, PlayerAttributes, PlayerId, PlayerPosition};
 
 fn player(id: u16, tackling: u8) -> Player {
-    let mut attributes = PlayerAttributes::default();
-    attributes.dribbling = 18;
-    attributes.technique = 17;
-    attributes.decisions = 16;
-    attributes.pace = 15;
-    attributes.acceleration = 15;
-    attributes.tackling = tackling;
+    let attributes = PlayerAttributes {
+        dribbling: 18,
+        technique: 17,
+        decisions: 16,
+        pace: 15,
+        acceleration: 15,
+        tackling,
+        ..PlayerAttributes::default()
+    };
     Player {
         id: PlayerId(id),
         name: format!("Player {id}"),
@@ -491,7 +493,7 @@ fn dribble_probability_is_monotonic_for_each_modelled_skill_and_pressure() {
     let high_skill = resolve_carry(input).unwrap().success_probability;
     assert!(high_skill > low_skill);
 
-    let mut weak_defender = player(3, 5);
+    let weak_defender = player(3, 5);
     let mut strong_tackler = weak_defender.clone();
     strong_tackler.attributes.tackling = 20;
     input.carrier = &carrier_low;

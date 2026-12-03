@@ -72,6 +72,7 @@ pub struct CarryResult {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[allow(clippy::enum_variant_names)] // The common Invalid prefix makes validation failures explicit at call sites.
 pub enum CarryError {
     InvalidCarrier,
     InvalidDefender,
