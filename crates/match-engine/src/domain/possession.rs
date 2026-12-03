@@ -336,6 +336,7 @@ impl Possession {
 }
 
 #[cfg(test)]
+#[allow(dead_code)] // Integration tests include this module by path; the library test target does not use these helpers.
 pub(crate) mod test_support {
     use super::{Possession, PossessionChange, PossessionPhase};
     use crate::domain::model::{PlayerId, TeamId};
