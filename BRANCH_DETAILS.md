@@ -1,38 +1,55 @@
-# Branch and integration history
+# Latest ten agent-branch integration register
 
-`main` is the canonical integration branch. The former autonomous agent workflow has ended; agent-specific feature branches and communication logs are retained only as historical Git records.
+**Audit date:** 3 December 2026  
+**Canonical branch:** `main`  
+**Scope:** The ten latest component-agent branches only. No other historical, coordinator, rebuild, or dependency-update branches are included in this register.
 
-## 3 December 2026 — match-engine feature integration
+## Branch results
 
-The following completed feature files and their regression tests were incorporated into `main` in the integration commit dated 3 December 2026. Shared module exports were registered in `domain/mod.rs` and `simulation/mod.rs`; the new `simulation/actions/mod.rs` registers the action resolvers.
+| Agent | Component branch | Latest head (short SHA) | Commits ahead of main at audit | Result |
+|---|---|---:|---:|---|
+| A1 | `feature/pitch-geometry` | `edc67a1b76` | 12 | Integrated |
+| A2 | `feature/ball-state` | `e9cbc36e90` | 5 | Integrated |
+| A3 | `feature/possession-model` | `01730abab8` | 21 | Integrated |
+| A4 | `feature/player-match-state` | `2d49467fef` | 21 | Integrated |
+| A5 | `feature/tactical-positioning` | `dd25624e12` | 12 | Integrated |
+| A6 | `feature/fatigue-system` | `7e3c691be3` | 0 | No feature implementation found |
+| A7 | `feature/pass-resolution` | `1b6428dde0` | 5 | Integrated |
+| A8 | `feature/carry-resolution` | `a2df23be89` | 14 | Integrated |
+| A9 | `feature/shot-resolution` | `549a6152e9` | 5 | Integrated |
+| A10 | `feature/goalkeeper-behaviour` | `083193802f` | 5 | Integrated |
 
-| Historical branch | Integrated work | Disposition |
-|---|---|---|
-| `feature/pitch-geometry` | Pitch geometry, zones, lanes, marked-area and attack-direction helpers; regression tests | Integrated; rustfmt corrections applied during integration |
-| `feature/ball-state` | Validated ball position, height, velocity, movement state and last touch; regression tests | Integrated; 30 m ceiling remains a documented defensive sanity bound |
-| `feature/possession-model` | Possession phase, controller, duration and transition history; regression tests | Integrated; legal football transition policy belongs to the future orchestrator; rustfmt corrections applied |
-| `feature/player-match-state` | Runtime player match state and invariant tests | Integrated; movement vector is an unnormalised component vector and consumers must not assume unit magnitude |
-| `feature/tactical-positioning` | Formation-based tactical target positions and regression tests | Integrated against the shared pitch direction, dimensions and lane contract |
-| `feature/fatigue-system` | No unique implementation or tests existed on this branch | No feature integrated; fatigue remains planned |
-| `feature/pass-resolution` | Deterministic pass resolver and regression tests | Integrated; receiver/team roster checks and pressure provenance remain orchestrator responsibilities |
-| `feature/carry-resolution` | Deterministic carry/dribble resolver and regression tests | Integrated; 3 m proximity cutoff and coefficients remain provisional heuristics |
-| `feature/shot-resolution` | Deterministic shot geometry/outcome resolver and regression tests | Integrated; match-context and shooter-state checks remain orchestrator responsibilities |
-| `feature/goalkeeper-behaviour` | Deterministic goalkeeper save/catch/parry resolver and regression tests | Integrated with goal-centre, goal-mouth, and public geometry-input validation corrections |
+Nine branches contained component implementation and regression coverage. The fatigue branch had no feature commits or implementation to integrate; fatigue and stamina remain planned work.
 
-The integration copies the owned source and test files into the current `main` tree; it does not import the historical branch commit ancestry. The original branch refs and their logs remain available for traceability.
+The listed ahead counts are each branch's commit count relative to `main` at the time of the audit. Counts may overlap across branches and must not be interpreted as unique commits.
 
-## Other repository branches
+## Integration decisions
 
-| Branch | Disposition |
-|---|---|
-| `feature/agent-11-head-coordinator` | Retired; coordination instructions and append-only agent logs are historical only and are not required |
-| `feature/match-engine-core` | Not integrated. It is a separate OpenFootManager-backed architecture with a GPL-3.0-only licensing declaration; do not adopt without an explicit architecture and licensing decision |
-| `fresh/database-free-foundation` | No unique commits ahead of `main`; no additional work to integrate |
-| `rebuild/clean-slate` | No unique commits ahead of `main`; no additional work to integrate |
-| `dependabot/github_actions/actions/checkout-7` | Separate dependency-update PR #2; not part of the football-engine feature integration |
+The nine implemented components are present in `main` under the shared Rust module tree. They were not blindly copied from their latest branch snapshots: the merged code retains shared pitch constants/types, public crate module usage, stronger goalkeeper goal-mouth validation, correct adjacent-floating-point boundary tests, borrow-safe carry tests, and strict Clippy compliance.
 
-## Verification status
+The follow-up runtime integration was merged to `main` in commit `48022e329474b60e1f32b8157e936bfe0f6a9f21`. It adds:
 
-Feature-branch test counts describe authored regression coverage only; they are not evidence that the tests passed. The earlier A1 and A3 pull-request runs failed at the rustfmt check, so Clippy, workspace tests, and dependency auditing were skipped on those runs. Formatting was corrected as part of the integration. The integrated `main` commit must pass the repository's GitHub Actions workflow before the feature set is considered fully verified.
+- A match-local aggregate that initializes both starting elevens from tactical target positions.
+- Owned ball, possession, and player snapshots with cross-module roster and team/player identity validation.
+- Guarded possession-controller assignment and ball last-touch validation.
+- Validated substitutions with outgoing-player retention and controller checks.
+- Possession elapsed-time advancement synchronized with the match-session clock.
+- Cross-team related-player validation for events such as tackles.
+- Checked goal-score arithmetic that rejects overflow before writing a goal event or changing the score.
 
-The 3 December integration includes code from nine feature branches. No fatigue implementation was available from the tenth branch.
+Action resolvers remain pure deterministic calculations. A complete simulation tick, legal action dispatcher, physical movement/ball physics, and atomic application of action results plus event writes are still required.
+
+## Verification
+
+The successful GitHub Actions run for the runtime integration passed all required steps:
+
+- `cargo fmt --all -- --check`
+- `cargo clippy --workspace --all-targets -- -D warnings`
+- `cargo test --workspace`
+- `cargo audit --deny warnings`
+
+The workspace test run reported **207 passed, 0 failed**.
+
+## Current development rule
+
+Use `main` as the canonical integrated source. The component branches have served their integration purpose; do not replace the integrated `main` files with branch snapshots without first comparing behaviour, tests, shared contracts, and CI results. Development is owner-directed; no autonomous agent roster or per-agent chat-log workflow is active.

@@ -13,23 +13,26 @@ The current codebase is an early Rust foundation, not a complete football simula
 
 Implemented:
 - Rust workspace with separate match-engine and CLI crates.
-- Validated player, team, formation, tactics, and match-session lifecycle models.
-- Canonical match-event types, deterministic match-local randomness, and event-derived team statistics.
-- Shared 105 m × 68 m pitch geometry, pitch zones/lanes, goal/penalty-area bounds, and attacking-direction calculations.
-- Validated 3D ball-state snapshots, movement-state consistency, and paired last-touch attribution.
-- Possession phase/history tracking and validated runtime player match state.
-- Formation-based tactical target-position generation for both attacking directions.
-- Deterministic, explicit-input pass, carry, shot, and goalkeeper resolution modules.
-- Focused regression tests for the integrated domain and action modules; GitHub Actions quality workflow.
+- Validated player, team, formation, tactics, match-session lifecycle, and canonical event models.
+- Deterministic match-local randomness and event-derived team statistics.
+- Shared 105 m × 68 m pitch geometry, zones/lanes, marked areas, goal/penalty bounds, and attacking-direction calculations.
+- Validated 3D ball snapshots, movement-state consistency, and paired last-touch attribution.
+- Possession phases, controller ownership, elapsed time, transition history, and historical roster provenance.
+- Validated runtime player availability, movement direction, action, condition, and disciplinary state.
+- Formation/tactics-based target positions for both attacking directions.
+- Deterministic pass, carry, shot, and goalkeeper calculation modules with explicit inputs and regression coverage.
+- **Integrated match runtime:** initializes both starting elevens from tactical targets, owns ball/possession/player snapshots, validates cross-module player/team identity, and supports validated substitutions.
+- Match-session clock synchronizes with possession elapsed time; goal-score overflow is rejected before event/score mutation.
+- CI-verified Rust workspace: formatting, strict Clippy, workspace tests, and dependency audit all pass.
 
 Not implemented yet:
-- A complete simulation tick/decision loop coordinating players, ball, possession, actions, clock, and canonical events.
-- Ball physics, player movement execution, fatigue/stamina, injuries, and substitutions.
-- Receiving, tackling, interceptions, clearances, restarts, fouls, offsides, and complete referee rules.
-- Match-context validation and atomic application of action outcomes to player, ball, possession, score, and event state.
-- User accounts, authentication, API, database, or browser client.
-- Production bot mitigation, anti-cheat enforcement, monitoring, or deployment.
-- Real-life match-data import or statistical calibration.
+- A complete simulation tick, decision engine, and legal action-selection loop.
+- Ball physics, player movement execution, fatigue/stamina, injuries, and full substitution/event orchestration.
+- Receiving, tackling, interceptions, clearances, set pieces, restarts, fouls, offsides, and complete referee rules.
+- Atomic application of every pass/carry/shot/save result to ball, players, possession, score, clock, and event stream.
+- Full match-scenario replay, commentary and calibrated football probabilities.
+- User accounts, authentication, API, database, browser client, production monitoring, or deployment.
+- Real-life match-data import and statistical calibration.
 
 ## Core design rules
 
@@ -75,6 +78,7 @@ Not implemented yet:
 │   │   │   │   ├── engine.rs
 │   │   │   │   ├── positioning.rs
 │   │   │   │   ├── random.rs
+│   │   │   │   ├── runtime.rs
 │   │   │   │   ├── session.rs
 │   │   │   │   └── mod.rs
 │   │   │   ├── analytics/
@@ -112,10 +116,10 @@ The `apps/`, `assets/`, and `infra/` documentation establishes future boundaries
 The reusable simulation library. Its modules are separated by responsibility:
 
 - `domain/`: player/team data, pitch geometry, validated ball snapshots, possession, runtime player state, and event contracts.
-- `simulation/`: match session, deterministic randomness, tactical target positions, and pure action resolvers for passing, carrying, shooting, and goalkeeping.
+- `simulation/`: match session, deterministic randomness, tactical target positions, the match-local runtime aggregate, and pure action resolvers for passing, carrying, shooting, and goalkeeping.
 - `analytics/`: statistics derived from the event stream.
 
-The action resolvers are deterministic calculations with explicit inputs and results. They do not yet orchestrate or mutate a complete match. The public crate API exposes the modules; web frameworks, persistence, and presentation remain outside this crate.
+`MatchRuntimeState` initializes the starting elevens from tactical targets and owns validated ball, possession, and player snapshots. `MatchSession` owns that aggregate and advances possession time with the match clock. Action resolvers remain deterministic calculations with explicit inputs and results; their outcomes are not yet dispatched and committed as complete match transactions. The public crate API exposes the modules; web frameworks, persistence, and presentation remain outside this crate.
 
 ### `touchline-cli`
 
@@ -206,7 +210,7 @@ A module or its regression tests are not considered verified merely because file
 - [x] Match lifecycle, event stream, and deterministic PRNG.
 - [x] Basic event-derived statistics.
 - [x] Modular source layout and architecture/security documentation.
-- [ ] Verify CI on GitHub Actions.
+- [x] Verify formatting, strict Clippy, workspace tests, and dependency audit in GitHub Actions.
 - [ ] Make repository private and protect `main`.
 
 ### Phase 2 — Match-state model
@@ -215,20 +219,24 @@ A module or its regression tests are not considered verified merely because file
 - [x] Possession phases, controller attribution, elapsed duration, and transition history.
 - [x] Runtime player availability, position, action, movement, condition, and card-state model.
 - [x] Formation-based tactical target positions for both directions of attack.
-- [ ] Connect ball, possession, and player-state changes through one authoritative match-state coordinator.
-- [ ] Execute player movement and apply tactical target positions over simulation time.
+- [x] Initialize both starting elevens and validate their runtime player states against the match roster.
+- [x] Own ball, possession, and player snapshots in one match-local runtime aggregate.
+- [x] Validate possession controllers, ball last-touch attribution, roster identity, and substitution state.
+- [x] Synchronize possession elapsed time with the match-session clock.
+- [ ] Execute physical player movement and apply tactical target positions over simulation time.
 
 ### Phase 3 — Match simulation
 - [ ] Simulation ticks, decision context, and legal action selection.
 - [x] Deterministic pass, carry, shot, and goalkeeper calculation modules.
+- [x] Session-level possession updates, validated substitutions, match-clock synchronization, and score-overflow protection.
 - [ ] Integrate receiving, tackling, interceptions, clearances, turnovers, restarts, fouls, offsides, and referee decisions.
-- [ ] Apply every action result atomically to ball, player, possession, score, clock, and canonical event history.
+- [ ] Dispatch action results and commit ball, player, possession, score, clock, and canonical events atomically.
 - [ ] Add complete end-to-end match scenarios and reproducibility tests.
 
 ### Phase 4 — Football intelligence
 - [x] Formation-derived target positions, phase and mentality adjustments, width, and defensive-line parameters.
 - [ ] Attribute-weighted decision-making, role responsibilities, pressing, transitions, and tactical changes.
-- [ ] Fatigue, stamina recovery/depletion, injuries, substitutions, and AI manager behaviour.
+- [ ] Fatigue, stamina recovery/depletion, injuries, full substitution rules/event orchestration, and AI manager behaviour.
 
 ### Phase 5 — Match output
 - Complete event attribution and richer event payloads.
@@ -258,22 +266,24 @@ A module or its regression tests are not considered verified merely because file
 | Possession | `domain::possession` | Controlled/contested/loose/none phases, controller, duration, and transition history |
 | Player match state | `domain::player_state` | Availability, movement direction, action, position, condition, and card-state invariants |
 | Tactical positioning | `simulation::positioning` | Deterministic starting-position targets derived from formation and team tactics; targets are not actual player positions |
+| Match runtime | `simulation::runtime` | Initializes both starting XIs, owns ball/possession/player snapshots, validates cross-module ownership, and supports validated substitutions |
 | Passing | `simulation::actions::pass` | Pure deterministic pass outcome and midpoint interception approximation |
 | Carrying | `simulation::actions::carry` | Pure deterministic carry/dribble outcomes with a 3 m static defender-proximity heuristic |
 | Shooting | `simulation::actions::shot` | Pure deterministic shot geometry, probability, and outcome calculation |
 | Goalkeeping | `simulation::actions::goalkeeper` | Pure deterministic save/catch/parry calculation with bounded shot and goal-mouth validation |
 
-These modules are integrated into the Rust crate and have focused regression test files. They are **not yet a complete simulation engine**: the match session does not yet coordinate these models, enforce all legal football actions, advance players and the ball, apply outcomes, or record the corresponding events.
+These modules are integrated into the Rust crate and have focused regression test files. The match session now owns a validated runtime aggregate and synchronizes possession time with its clock. This is still **not a complete simulation engine**: there is no simulation tick or decision loop, no physical ball/player movement, and no single coordinator that applies all action outcomes and writes their canonical events transactionally.
 
 ### Model limitations and integration responsibilities
 
 - The ball height ceiling of 30 m is an input-sanity bound, not a physical trajectory rule. No velocity cap or ball-physics model is defined.
 - Carry challenge eligibility uses a documented 3 m static distance from the carrier's starting position. It does not model defender movement, reach, body orientation, or an interception trajectory.
 - Pass, carry, shot, and goalkeeper probabilities are deterministic heuristics, not calibrated real-world probabilities.
-- The pass resolver carries receiver/team identifiers but does not validate them against live match rosters. The orchestrator must validate receiver/team membership and establish pressure inputs.
-- Shot resolution receives shooter attributes and explicit rolls, not full match context. The orchestrator must validate shooter availability, control, condition policy, and goalkeeper inputs.
-- Goalkeeper resolution accepts only shots directed at one of the two goal mouths. The orchestrator remains responsible for classifying and applying shot outcomes and rebound/possession changes.
-- Tactical output is a target layout. Movement and actual player-state updates must be performed by the future simulation coordinator.
+- The pass resolver carries receiver/team identifiers but does not itself validate them against live match rosters. The runtime provides the roster context; the future action coordinator must validate receiver eligibility and establish pressure inputs.
+- Shot resolution receives shooter attributes and explicit rolls, not full match context. The future action coordinator must validate shooter availability, ball control, condition policy, and goalkeeper inputs.
+- Goalkeeper resolution accepts shots directed at one of the two goal mouths. The future action coordinator must apply saves, rebounds, and possession changes to the runtime.
+- Tactical output is a target layout. The runtime uses those targets to initialize starting positions, but physical movement over simulation time remains unimplemented.
+- A substitution updates validated player runtime state, but recording the corresponding substitution event is still a separate caller responsibility; full event/state atomicity is not yet implemented.
 
 ## Development workflow
 
