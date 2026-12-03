@@ -139,11 +139,11 @@ fn generates_valid_target_positions_for_all_eleven_starters() {
         3
     );
 
-    assert!(targets.iter().any(|target| target.area == PitchArea::Left));
+    assert!(targets.iter().any(|target| target.area == PitchArea::Bottom));
     assert!(targets
         .iter()
-        .any(|target| target.area == PitchArea::Central));
-    assert!(targets.iter().any(|target| target.area == PitchArea::Right));
+        .any(|target| target.area == PitchArea::Centre));
+    assert!(targets.iter().any(|target| target.area == PitchArea::Top));
 }
 
 #[test]

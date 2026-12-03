@@ -534,9 +534,10 @@ fn dribble_probability_is_monotonic_for_each_modelled_skill_and_pressure() {
     });
     let max_pressure_probability = resolve_carry(input).unwrap().success_probability;
     assert!(no_pressure_probability > max_pressure_probability);
-    weak_defender.attributes.strength = 20;
+    let mut strong_defender = weak_defender.clone();
+    strong_defender.attributes.strength = 20;
     input.defender = Some(DefenderInput {
-        player: &weak_defender,
+        player: &strong_defender,
         position: Coordinates {
             x_meters: 22.0,
             y_meters: 30.0,
@@ -544,9 +545,10 @@ fn dribble_probability_is_monotonic_for_each_modelled_skill_and_pressure() {
         pressure: 0.2,
     });
     let strong_probability = resolve_carry(input).unwrap().success_probability;
-    weak_defender.attributes.strength = 1;
+    let mut weak_strength_defender = weak_defender.clone();
+    weak_strength_defender.attributes.strength = 1;
     input.defender = Some(DefenderInput {
-        player: &weak_defender,
+        player: &weak_strength_defender,
         position: Coordinates {
             x_meters: 22.0,
             y_meters: 30.0,
