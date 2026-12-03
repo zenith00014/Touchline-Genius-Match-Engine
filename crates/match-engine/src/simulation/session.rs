@@ -4,6 +4,7 @@ use std::fmt::{Display, Formatter};
 use crate::domain::event::{Coordinates, EventType, MatchEvent, MatchPeriod};
 use crate::domain::model::{PlayerId, Team, TeamId};
 use crate::simulation::random::SplitMix64;
+use crate::simulation::runtime::MatchRuntimeState;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MatchStatus {
@@ -43,6 +44,9 @@ pub enum SessionError {
     PlayerNotInTeam,
     GoalRequiresTeam,
     PositionOutsidePitch,
+    RelatedPlayerNotInMatch,
+    ScoreOverflow,
+    RuntimeState(String),
 }
 
 impl Display for SessionError {
@@ -58,6 +62,15 @@ impl Display for SessionError {
             }
             Self::PositionOutsidePitch => {
                 formatter.write_str("event coordinates must be inside the pitch")
+            }
+            Self::RelatedPlayerNotInMatch => {
+                formatter.write_str("related event player does not belong to either match team")
+            }
+            Self::ScoreOverflow => {
+                formatter.write_str("match score cannot exceed its numeric limit")
+            }
+            Self::RuntimeState(message) => {
+                write!(formatter, "invalid match runtime state: {message}")
             }
         }
     }
@@ -76,6 +89,7 @@ pub struct MatchSession {
     events: Vec<MatchEvent>,
     seed: u64,
     random: SplitMix64,
+    runtime_state: MatchRuntimeState,
 }
 
 impl MatchSession {
@@ -93,6 +107,9 @@ impl MatchSession {
             ));
         }
 
+        let runtime_state = MatchRuntimeState::new(&home_team, &away_team)
+            .map_err(|error| MatchSetupError(error.to_string()))?;
+
         Ok(Self {
             id,
             home_team,
@@ -106,6 +123,7 @@ impl MatchSession {
             events: Vec::new(),
             seed,
             random: SplitMix64::new(seed),
+            runtime_state,
         })
     }
 
@@ -139,6 +157,26 @@ impl MatchSession {
 
     pub fn seed(&self) -> u64 {
         self.seed
+    }
+
+    pub fn runtime_state(&self) -> &MatchRuntimeState {
+        &self.runtime_state
+    }
+
+    pub fn runtime_state_mut(&mut self) -> &mut MatchRuntimeState {
+        &mut self.runtime_state
+    }
+
+    /// Update possession after verifying team membership and player availability.
+    pub fn set_possession(
+        &mut self,
+        phase: crate::domain::possession::PossessionPhase,
+        team_id: Option<TeamId>,
+        player_id: Option<PlayerId>,
+    ) -> Result<(), SessionError> {
+        self.runtime_state
+            .set_possession(phase, team_id, player_id, &self.home_team, &self.away_team)
+            .map_err(|error| SessionError::RuntimeState(error.to_string()))
     }
 
     pub fn next_random_u64(&mut self) -> u64 {
@@ -189,6 +227,10 @@ impl MatchSession {
         if self.status != MatchStatus::Live {
             return Err(SessionError::InvalidState("only a live match can advance"));
         }
+
+        self.runtime_state
+            .advance_time(60)
+            .map_err(|error| SessionError::RuntimeState(error.to_string()))?;
 
         match self.clock.period {
             MatchPeriod::FirstHalf if self.clock.minute < 45 => {
@@ -241,8 +283,8 @@ impl MatchSession {
                 }
             }
             if let Some(related_id) = related_player_id {
-                if !self.team_contains_player(team_id, related_id) {
-                    return Err(SessionError::PlayerNotInTeam);
+                if !self.match_contains_player(related_id) {
+                    return Err(SessionError::RelatedPlayerNotInMatch);
                 }
             }
         } else if player_id.is_some() || related_player_id.is_some() {
@@ -258,13 +300,29 @@ impl MatchSession {
             return Err(SessionError::PositionOutsidePitch);
         }
 
-        if event_type == EventType::Goal {
+        let next_score = if event_type == EventType::Goal {
             match team_id {
-                Some(id) if id == self.home_team.id => self.score.home += 1,
-                Some(id) if id == self.away_team.id => self.score.away += 1,
+                Some(id) if id == self.home_team.id => Some(MatchScore {
+                    home: self
+                        .score
+                        .home
+                        .checked_add(1)
+                        .ok_or(SessionError::ScoreOverflow)?,
+                    away: self.score.away,
+                }),
+                Some(id) if id == self.away_team.id => Some(MatchScore {
+                    home: self.score.home,
+                    away: self
+                        .score
+                        .away
+                        .checked_add(1)
+                        .ok_or(SessionError::ScoreOverflow)?,
+                }),
                 _ => return Err(SessionError::UnknownTeam),
             }
-        }
+        } else {
+            None
+        };
 
         let sequence = self.events.len() as u64 + 1;
         self.events.push(MatchEvent {
@@ -279,7 +337,15 @@ impl MatchSession {
             target_position,
             detail: None,
         });
+        if let Some(score) = next_score {
+            self.score = score;
+        }
         Ok(sequence)
+    }
+
+    fn match_contains_player(&self, player_id: PlayerId) -> bool {
+        self.team_contains_player(self.home_team.id, player_id)
+            || self.team_contains_player(self.away_team.id, player_id)
     }
 
     fn team_contains_player(&self, team_id: TeamId, player_id: PlayerId) -> bool {
@@ -334,6 +400,92 @@ mod tests {
             starting_xi,
             tactics: Tactics::default(),
         }
+    }
+
+    #[test]
+    fn runtime_possession_time_tracks_the_match_clock() {
+        let home = sample_team(TeamId(1), 0, "Home");
+        let away = sample_team(TeamId(2), 100, "Away");
+        let mut session = MatchSession::new(1, home, away, 17).unwrap();
+        session.start().unwrap();
+        session
+            .set_possession(
+                crate::domain::possession::PossessionPhase::Controlled,
+                Some(TeamId(1)),
+                Some(PlayerId(1)),
+            )
+            .unwrap();
+
+        for _ in 0..3 {
+            session.advance_minute().unwrap();
+        }
+
+        assert_eq!(session.clock().minute, 3);
+        assert_eq!(
+            session.runtime_state().possession().elapsed_match_seconds(),
+            180
+        );
+        assert_eq!(session.runtime_state().possession().duration_seconds(), 180);
+    }
+
+    #[test]
+    fn opponent_can_be_recorded_as_a_related_tackle_player() {
+        let home = sample_team(TeamId(1), 0, "Home");
+        let away = sample_team(TeamId(2), 100, "Away");
+        let mut session = MatchSession::new(1, home, away, 17).unwrap();
+        session.start().unwrap();
+
+        session
+            .record_event(
+                EventType::Tackle,
+                Some(TeamId(1)),
+                Some(PlayerId(1)),
+                Some(PlayerId(101)),
+                None,
+                None,
+            )
+            .unwrap();
+
+        assert_eq!(
+            session.events().last().unwrap().related_player_id,
+            Some(PlayerId(101))
+        );
+    }
+
+    #[test]
+    fn score_overflow_does_not_append_an_event_or_mutate_the_score() {
+        let home = sample_team(TeamId(1), 0, "Home");
+        let away = sample_team(TeamId(2), 100, "Away");
+        let mut session = MatchSession::new(1, home, away, 17).unwrap();
+        session.start().unwrap();
+
+        for _ in 0..u8::MAX {
+            session
+                .record_event(
+                    EventType::Goal,
+                    Some(TeamId(1)),
+                    Some(PlayerId(1)),
+                    None,
+                    None,
+                    None,
+                )
+                .unwrap();
+        }
+
+        let event_count = session.events().len();
+        assert_eq!(
+            session.record_event(
+                EventType::Goal,
+                Some(TeamId(1)),
+                Some(PlayerId(1)),
+                None,
+                None,
+                None,
+            ),
+            Err(SessionError::ScoreOverflow)
+        );
+        assert_eq!(session.score().home, u8::MAX);
+        assert_eq!(session.events().len(), event_count);
     }
 
     #[test]

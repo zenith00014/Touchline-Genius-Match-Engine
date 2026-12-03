@@ -11,4 +11,5 @@ pub use domain::model::{
     PressingIntensity, Tactics, Team, TeamId,
 };
 pub use simulation::engine::MatchEngine;
+pub use simulation::runtime::{MatchRuntimeState, RuntimeStateError};
 pub use simulation::session::{MatchClock, MatchScore, MatchSession, MatchStatus, SessionError};
