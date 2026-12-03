@@ -6,7 +6,7 @@
 //! produced by its goalkeeper/defensive model and all resolution rolls.
 
 pub use crate::domain::pitch::GOAL_WIDTH_METERS;
-use crate::domain::pitch::{GOAL_CENTRE_Y_METERS, PITCH_LENGTH_METERS, PITCH_WIDTH_METERS};
+use crate::domain::pitch::{GOAL_CENTRE_Y_METERS, PITCH_LENGTH_METERS};
 use crate::{Coordinates, PlayerAttributes};
 const GOAL_HALF_WIDTH_METERS: f32 = GOAL_WIDTH_METERS / 2.0;
 

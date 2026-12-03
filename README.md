@@ -187,6 +187,17 @@ cargo test --workspace
 cargo run --package touchline-cli
 ```
 
+## CI verification
+
+The GitHub Actions workflow applies the same checks to changes proposed for `main`:
+
+- `cargo fmt --all -- --check`
+- `cargo clippy --workspace --all-targets -- -D warnings`
+- `cargo test --workspace`
+- `cargo audit`
+
+A module or its regression tests are not considered verified merely because files exist or a feature branch reports completion. The integrated workspace must pass every required check before the simulation foundation is treated as validated.
+
 ## Development roadmap
 
 ### Phase 1 — Foundation and structure

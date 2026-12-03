@@ -800,7 +800,6 @@ fn long_transition_sequence_preserves_chain_and_duration_invariants() {
 #[test]
 fn possession_duration_overflow_is_atomic_even_for_malformed_internal_state() {
     let home = team(1, &[10]);
-    let teams = [home.clone()];
     let invalid = test_support::with_history(
         (
             PossessionPhase::Controlled,

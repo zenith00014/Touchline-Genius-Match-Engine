@@ -1,13 +1,14 @@
-// Exercise the implementation without changing the production module exports.
-pub use touchline_match_engine::domain;
-#[path = "../src/domain/ball.rs"]
-mod ball;
+use touchline_match_engine::domain::{ball, model};
 
 use ball::{
     BallLastTouch, BallMovementState, BallPosition, BallState, BallStateError, BallVelocity,
     MAX_BALL_HEIGHT_METERS, PITCH_LENGTH_METERS, PITCH_WIDTH_METERS,
 };
-use domain::model::{PlayerId, TeamId};
+use model::{PlayerId, TeamId};
+
+fn next_up(value: f32) -> f32 {
+    f32::from_bits(value.to_bits() + 1)
+}
 
 fn position(x: f32, y: f32, z: f32) -> BallPosition {
     BallPosition::new(x, y, z)
@@ -152,9 +153,9 @@ fn maximum_height_is_valid_for_an_airborne_ball_at_a_pitch_corner() {
 fn coordinates_just_outside_each_pitch_boundary_are_rejected() {
     let invalid = [
         (-f32::EPSILON, 34.0),
-        (PITCH_LENGTH_METERS + f32::EPSILON, 34.0),
+        (next_up(PITCH_LENGTH_METERS), 34.0),
         (52.5, -f32::EPSILON),
-        (52.5, PITCH_WIDTH_METERS + f32::EPSILON),
+        (52.5, next_up(PITCH_WIDTH_METERS)),
     ];
     for (x, y) in invalid {
         assert_eq!(
@@ -215,7 +216,7 @@ fn zero_and_maximum_height_are_inclusive() {
 
 #[test]
 fn negative_and_over_limit_heights_are_rejected() {
-    for height in [-f32::EPSILON, MAX_BALL_HEIGHT_METERS + f32::EPSILON] {
+    for height in [-f32::EPSILON, next_up(MAX_BALL_HEIGHT_METERS)] {
         assert_eq!(
             position(1.0, 1.0, height).validate(),
             Err(BallStateError::InvalidHeight)

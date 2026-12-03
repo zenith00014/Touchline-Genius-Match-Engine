@@ -19,10 +19,6 @@ pub enum TacticalPhase {
     Defensive,
 }
 
-/// A target's lateral area uses the shared fixed-pitch Y-axis lanes:
-/// low Y is `Bottom`, the middle third is `Centre`, and high Y is `Top`.
-/// The direction, dimensions, and lane type are re-exported from domain pitch geometry.
-
 /// The formation line assigned to a starting player.
 ///
 /// Outfield line counts come directly from the validated formation. Players
