@@ -1,9 +1,9 @@
-use touchline_match_engine::domain;
 use domain::event::Coordinates;
 use domain::model::{Player, PlayerAttributes, PlayerId, PlayerPosition};
 use domain::player_state::{
     MovementDirection, PlayerActionState, PlayerMatchState, PlayerMatchStatus, PlayerStateError,
 };
+use touchline_match_engine::domain;
 
 fn coordinates(x_meters: f32, y_meters: f32) -> Coordinates {
     Coordinates { x_meters, y_meters }
