@@ -5,10 +5,8 @@
 //! model goalkeeper reactions. The caller supplies the baseline save chance
 //! produced by its goalkeeper/defensive model and all resolution rolls.
 
-use crate::domain::pitch::{
-    GOAL_CENTRE_Y_METERS, PITCH_LENGTH_METERS, PITCH_WIDTH_METERS,
-};
 pub use crate::domain::pitch::GOAL_WIDTH_METERS;
+use crate::domain::pitch::{GOAL_CENTRE_Y_METERS, PITCH_LENGTH_METERS, PITCH_WIDTH_METERS};
 use crate::{Coordinates, PlayerAttributes};
 const GOAL_HALF_WIDTH_METERS: f32 = GOAL_WIDTH_METERS / 2.0;
 
@@ -114,9 +112,7 @@ impl std::fmt::Display for ShotError {
         let message = match self {
             Self::InvalidShooterAttributes => "shooter attributes must be between 1 and 20",
             Self::OriginOutsidePitch => "shot origin must be inside the pitch",
-            Self::DefensivePressureOutOfRange => {
-                "defensive pressure must be between 0 and 100"
-            }
+            Self::DefensivePressureOutOfRange => "defensive pressure must be between 0 and 100",
             Self::SaveProbabilityOutOfRange => {
                 "goalkeeper save probability must be between 0 and 100"
             }
@@ -190,9 +186,13 @@ pub fn resolve_shot(request: ShotRequest<'_>) -> Result<ShotResult, ShotError> {
     if request.goalkeeper_save_probability_percent > 100 {
         return Err(ShotError::SaveProbabilityOutOfRange);
     }
-    if [request.rolls.block, request.rolls.accuracy, request.rolls.save]
-        .into_iter()
-        .any(|roll| roll >= 100)
+    if [
+        request.rolls.block,
+        request.rolls.accuracy,
+        request.rolls.save,
+    ]
+    .into_iter()
+    .any(|roll| roll >= 100)
     {
         return Err(ShotError::RollOutOfRange);
     }
@@ -240,8 +240,7 @@ fn accuracy_probability(
     let close_range_skill = f32::from(shooter.finishing) * 0.50
         + f32::from(shooter.technique) * 0.30
         + f32::from(shooter.composure) * 0.20;
-    let long_shot_weight = ((geometry.distance_to_goal_meters - 18.0) / 22.0)
-        .clamp(0.0, 0.55);
+    let long_shot_weight = ((geometry.distance_to_goal_meters - 18.0) / 22.0).clamp(0.0, 0.55);
     let effective_skill = close_range_skill * (1.0 - long_shot_weight)
         + f32::from(shooter.long_shots) * long_shot_weight;
 
@@ -255,10 +254,7 @@ fn accuracy_probability(
         ShotType::Powerful => -7.0,
     };
 
-    (skill_accuracy + shot_type_modifier
-        - distance_penalty
-        - angle_penalty
-        - pressure_penalty)
+    (skill_accuracy + shot_type_modifier - distance_penalty - angle_penalty - pressure_penalty)
         .round()
         .clamp(3.0, 97.0) as u8
 }

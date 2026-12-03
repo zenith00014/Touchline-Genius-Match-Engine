@@ -19,10 +19,7 @@ use shot::{
 };
 
 fn point(x_meters: f32, y_meters: f32) -> Coordinates {
-    Coordinates {
-        x_meters,
-        y_meters,
-    }
+    Coordinates { x_meters, y_meters }
 }
 
 fn request<'a>(
@@ -183,8 +180,12 @@ fn shot_type_changes_accuracy_and_save_difficulty() {
     let placed_result = resolve_shot(placed).unwrap();
     let powerful_result = resolve_shot(powerful).unwrap();
 
-    assert!(placed_result.accuracy_probability_percent > normal_result.accuracy_probability_percent);
-    assert!(normal_result.accuracy_probability_percent > powerful_result.accuracy_probability_percent);
+    assert!(
+        placed_result.accuracy_probability_percent > normal_result.accuracy_probability_percent
+    );
+    assert!(
+        normal_result.accuracy_probability_percent > powerful_result.accuracy_probability_percent
+    );
     assert!(powerful_result.save_probability_percent < normal_result.save_probability_percent);
 }
 
@@ -228,10 +229,7 @@ fn resolver_rejects_invalid_attributes_and_probability_inputs() {
 
     let mut invalid_roll = request(&attributes, ShotType::Normal, rolls);
     invalid_roll.rolls.accuracy = 100;
-    assert_eq!(
-        resolve_shot(invalid_roll),
-        Err(ShotError::RollOutOfRange)
-    );
+    assert_eq!(resolve_shot(invalid_roll), Err(ShotError::RollOutOfRange));
 }
 
 #[test]
@@ -267,12 +265,8 @@ fn resolution_is_deterministic_for_identical_inputs() {
         },
     );
 
-    assert_eq!(
-        resolve_shot(shot_request),
-        resolve_shot(shot_request)
-    );
+    assert_eq!(resolve_shot(shot_request), resolve_shot(shot_request));
 }
-
 
 #[test]
 fn long_shot_attribute_improves_accuracy_from_distance() {
@@ -297,9 +291,7 @@ fn long_shot_attribute_improves_accuracy_from_distance() {
     let low_result = resolve_shot(low_request).unwrap();
     let high_result = resolve_shot(high_request).unwrap();
 
-    assert!(
-        high_result.accuracy_probability_percent > low_result.accuracy_probability_percent
-    );
+    assert!(high_result.accuracy_probability_percent > low_result.accuracy_probability_percent);
 }
 
 #[test]
@@ -322,7 +314,6 @@ fn defensive_pressure_reduces_shot_accuracy() {
             < unpressured_result.accuracy_probability_percent
     );
 }
-
 
 #[test]
 fn geometry_angles_are_finite_and_bounded_across_both_attacking_directions() {
@@ -388,8 +379,9 @@ fn block_accuracy_and_save_rolls_use_strict_probability_thresholds() {
             save: 99,
         },
     );
-    let accuracy_probability =
-        resolve_shot(accuracy_request).unwrap().accuracy_probability_percent;
+    let accuracy_probability = resolve_shot(accuracy_request)
+        .unwrap()
+        .accuracy_probability_percent;
     accuracy_request.rolls.accuracy = accuracy_probability - 1;
     assert_eq!(
         resolve_shot(accuracy_request).unwrap().outcome,
@@ -469,12 +461,8 @@ fn probability_outputs_stay_within_percent_bounds_at_attribute_and_pressure_extr
                             shot_request.goalkeeper_save_probability_percent = baseline_save;
 
                             let result = resolve_shot(shot_request).unwrap();
-                            assert!(
-                                (0..=100).contains(&result.accuracy_probability_percent)
-                            );
-                            assert!(
-                                (0..=100).contains(&result.block_probability_percent)
-                            );
+                            assert!((0..=100).contains(&result.accuracy_probability_percent));
+                            assert!((0..=100).contains(&result.block_probability_percent));
                             assert!((0..=100).contains(&result.save_probability_percent));
                             assert!(result.geometry.angle_degrees.is_finite());
                             assert!((0.0..=180.0).contains(&result.geometry.angle_degrees));

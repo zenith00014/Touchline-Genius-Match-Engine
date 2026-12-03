@@ -14,9 +14,7 @@ mod domain {
 #[path = "../src/simulation/actions/pass.rs"]
 mod pass;
 
-use pass::{
-    resolve_pass, PassAttempt, PassError, PassLength, PassOutcome, PassTrajectory,
-};
+use pass::{resolve_pass, PassAttempt, PassError, PassLength, PassOutcome, PassTrajectory};
 use touchline_match_engine::domain::event::Coordinates;
 use touchline_match_engine::domain::model::{
     Player, PlayerAttributes, PlayerId, PlayerPosition, TeamId,
@@ -69,14 +67,7 @@ fn skilled_short_ground_pass_completes_and_reaches_target() {
         y_meters: 20.0,
     };
 
-    let result = resolve_pass(attempt(
-        &passer,
-        target,
-        PassTrajectory::Ground,
-        0,
-        99,
-    ))
-    .unwrap();
+    let result = resolve_pass(attempt(&passer, target, PassTrajectory::Ground, 0, 99)).unwrap();
 
     assert_eq!(result.team_id, TeamId(2));
     assert_eq!(result.passer_id, PlayerId(7));
@@ -141,22 +132,8 @@ fn aerial_pass_has_lower_accuracy_than_ground_pass() {
         y_meters: 20.0,
     };
 
-    let ground = resolve_pass(attempt(
-        &passer,
-        target,
-        PassTrajectory::Ground,
-        0,
-        0,
-    ))
-    .unwrap();
-    let aerial = resolve_pass(attempt(
-        &passer,
-        target,
-        PassTrajectory::Aerial,
-        0,
-        0,
-    ))
-    .unwrap();
+    let ground = resolve_pass(attempt(&passer, target, PassTrajectory::Ground, 0, 0)).unwrap();
+    let aerial = resolve_pass(attempt(&passer, target, PassTrajectory::Aerial, 0, 0)).unwrap();
 
     assert_eq!(ground.accuracy_percent, 100);
     assert_eq!(aerial.accuracy_percent, 92);
@@ -170,22 +147,8 @@ fn defensive_pressure_reduces_pass_accuracy() {
         y_meters: 20.0,
     };
 
-    let unpressured = resolve_pass(attempt(
-        &passer,
-        target,
-        PassTrajectory::Ground,
-        0,
-        0,
-    ))
-    .unwrap();
-    let pressured = resolve_pass(attempt(
-        &passer,
-        target,
-        PassTrajectory::Ground,
-        100,
-        0,
-    ))
-    .unwrap();
+    let unpressured = resolve_pass(attempt(&passer, target, PassTrajectory::Ground, 0, 0)).unwrap();
+    let pressured = resolve_pass(attempt(&passer, target, PassTrajectory::Ground, 100, 0)).unwrap();
 
     assert_eq!(unpressured.accuracy_percent, 100);
     assert_eq!(pressured.accuracy_percent, 75);
@@ -199,14 +162,7 @@ fn failed_pass_is_intercepted_at_path_midpoint() {
         y_meters: 30.0,
     };
 
-    let result = resolve_pass(attempt(
-        &passer,
-        target,
-        PassTrajectory::Ground,
-        0,
-        99,
-    ))
-    .unwrap();
+    let result = resolve_pass(attempt(&passer, target, PassTrajectory::Ground, 0, 99)).unwrap();
 
     assert_eq!(result.outcome, PassOutcome::Intercepted);
     assert_eq!(
@@ -233,10 +189,7 @@ fn identical_inputs_produce_identical_results() {
         37,
     );
 
-    assert_eq!(
-        resolve_pass(input).unwrap(),
-        resolve_pass(input).unwrap()
-    );
+    assert_eq!(resolve_pass(input).unwrap(), resolve_pass(input).unwrap());
 }
 
 #[test]
@@ -247,51 +200,27 @@ fn invalid_coordinates_pressure_and_roll_are_rejected() {
         y_meters: 20.0,
     };
 
-    let mut invalid_origin = attempt(
-        &passer,
-        valid_target,
-        PassTrajectory::Ground,
-        0,
-        0,
-    );
+    let mut invalid_origin = attempt(&passer, valid_target, PassTrajectory::Ground, 0, 0);
     invalid_origin.origin.x_meters = -1.0;
     assert_eq!(
         resolve_pass(invalid_origin).unwrap_err(),
         PassError::OriginOutsidePitch
     );
 
-    let mut invalid_target = attempt(
-        &passer,
-        valid_target,
-        PassTrajectory::Ground,
-        0,
-        0,
-    );
+    let mut invalid_target = attempt(&passer, valid_target, PassTrajectory::Ground, 0, 0);
     invalid_target.target.y_meters = 69.0;
     assert_eq!(
         resolve_pass(invalid_target).unwrap_err(),
         PassError::TargetOutsidePitch
     );
 
-    let invalid_pressure = attempt(
-        &passer,
-        valid_target,
-        PassTrajectory::Ground,
-        101,
-        0,
-    );
+    let invalid_pressure = attempt(&passer, valid_target, PassTrajectory::Ground, 101, 0);
     assert_eq!(
         resolve_pass(invalid_pressure).unwrap_err(),
         PassError::PressureOutOfRange(101)
     );
 
-    let invalid_roll = attempt(
-        &passer,
-        valid_target,
-        PassTrajectory::Ground,
-        0,
-        100,
-    );
+    let invalid_roll = attempt(&passer, valid_target, PassTrajectory::Ground, 0, 100);
     assert_eq!(
         resolve_pass(invalid_roll).unwrap_err(),
         PassError::ResolutionRollOutOfRange(100)
@@ -343,28 +272,15 @@ fn passer_attributes_improve_pass_accuracy() {
         y_meters: 20.0,
     };
 
-    let weaker_result = resolve_pass(attempt(
-        &weaker,
-        target,
-        PassTrajectory::Ground,
-        0,
-        0,
-    ))
-    .unwrap();
-    let stronger_result = resolve_pass(attempt(
-        &stronger,
-        target,
-        PassTrajectory::Ground,
-        0,
-        0,
-    ))
-    .unwrap();
+    let weaker_result =
+        resolve_pass(attempt(&weaker, target, PassTrajectory::Ground, 0, 0)).unwrap();
+    let stronger_result =
+        resolve_pass(attempt(&stronger, target, PassTrajectory::Ground, 0, 0)).unwrap();
 
     assert_eq!(weaker_result.accuracy_percent, 25);
     assert_eq!(stronger_result.accuracy_percent, 75);
     assert!(stronger_result.accuracy_percent > weaker_result.accuracy_percent);
 }
-
 
 #[test]
 fn exact_fifteen_and_thirty_metre_boundaries_use_expected_bands() {
@@ -428,22 +344,10 @@ fn minimum_and_maximum_valid_attribute_ratings_are_handled() {
         y_meters: 20.0,
     };
 
-    let minimum_result = resolve_pass(attempt(
-        &minimum,
-        target,
-        PassTrajectory::Ground,
-        0,
-        4,
-    ))
-    .unwrap();
-    let maximum_result = resolve_pass(attempt(
-        &maximum,
-        target,
-        PassTrajectory::Ground,
-        0,
-        99,
-    ))
-    .unwrap();
+    let minimum_result =
+        resolve_pass(attempt(&minimum, target, PassTrajectory::Ground, 0, 4)).unwrap();
+    let maximum_result =
+        resolve_pass(attempt(&maximum, target, PassTrajectory::Ground, 0, 99)).unwrap();
 
     assert_eq!(minimum_result.accuracy_percent, 5);
     assert_eq!(minimum_result.outcome, PassOutcome::Completed);
@@ -459,30 +363,9 @@ fn resolution_roll_threshold_is_exclusive_and_deterministic() {
         y_meters: 20.0,
     };
 
-    let below = resolve_pass(attempt(
-        &passer,
-        target,
-        PassTrajectory::Ground,
-        0,
-        49,
-    ))
-    .unwrap();
-    let at = resolve_pass(attempt(
-        &passer,
-        target,
-        PassTrajectory::Ground,
-        0,
-        50,
-    ))
-    .unwrap();
-    let above = resolve_pass(attempt(
-        &passer,
-        target,
-        PassTrajectory::Ground,
-        0,
-        51,
-    ))
-    .unwrap();
+    let below = resolve_pass(attempt(&passer, target, PassTrajectory::Ground, 0, 49)).unwrap();
+    let at = resolve_pass(attempt(&passer, target, PassTrajectory::Ground, 0, 50)).unwrap();
+    let above = resolve_pass(attempt(&passer, target, PassTrajectory::Ground, 0, 51)).unwrap();
 
     assert_eq!(below.accuracy_percent, 50);
     assert_eq!(below.outcome, PassOutcome::Completed);

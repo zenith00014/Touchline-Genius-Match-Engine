@@ -85,8 +85,12 @@ impl fmt::Display for PassError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidPlayer(reason) => write!(formatter, "invalid passer: {reason}"),
-            Self::NonFiniteOrigin => write!(formatter, "pass origin contains a non-finite coordinate"),
-            Self::NonFiniteTarget => write!(formatter, "pass target contains a non-finite coordinate"),
+            Self::NonFiniteOrigin => {
+                write!(formatter, "pass origin contains a non-finite coordinate")
+            }
+            Self::NonFiniteTarget => {
+                write!(formatter, "pass target contains a non-finite coordinate")
+            }
             Self::OriginOutsidePitch => write!(formatter, "pass origin is outside the pitch"),
             Self::TargetOutsidePitch => write!(formatter, "pass target is outside the pitch"),
             Self::ZeroDistance => write!(formatter, "pass origin and target must differ"),
@@ -94,7 +98,10 @@ impl fmt::Display for PassError {
                 write!(formatter, "pressure must be between 0 and 100, got {value}")
             }
             Self::ResolutionRollOutOfRange(value) => {
-                write!(formatter, "resolution roll must be between 0 and 99, got {value}")
+                write!(
+                    formatter,
+                    "resolution roll must be between 0 and 99, got {value}"
+                )
             }
         }
     }
@@ -133,9 +140,7 @@ pub fn resolve_pass(attempt: PassAttempt<'_>) -> Result<PassResult, PassError> {
         return Err(PassError::PressureOutOfRange(attempt.pressure));
     }
     if attempt.resolution_roll > 99 {
-        return Err(PassError::ResolutionRollOutOfRange(
-            attempt.resolution_roll,
-        ));
+        return Err(PassError::ResolutionRollOutOfRange(attempt.resolution_roll));
     }
 
     let delta_x = attempt.target.x_meters - attempt.origin.x_meters;
@@ -153,12 +158,8 @@ pub fn resolve_pass(attempt: PassAttempt<'_>) -> Result<PassResult, PassError> {
         PassLength::Long
     };
 
-    let accuracy_percent = calculate_accuracy_percent(
-        attempt.passer,
-        length,
-        attempt.trajectory,
-        attempt.pressure,
-    );
+    let accuracy_percent =
+        calculate_accuracy_percent(attempt.passer, length, attempt.trajectory, attempt.pressure);
     let outcome = if attempt.resolution_roll < accuracy_percent {
         PassOutcome::Completed
     } else {

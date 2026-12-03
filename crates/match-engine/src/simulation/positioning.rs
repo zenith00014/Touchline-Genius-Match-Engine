@@ -86,8 +86,7 @@ pub fn generate_target_positions(
     phase: TacticalPhase,
     direction: AttackingDirection,
 ) -> Result<Vec<TargetPosition>, PositioningError> {
-    team.validate()
-        .map_err(PositioningError::InvalidTeam)?;
+    team.validate().map_err(PositioningError::InvalidTeam)?;
 
     let starters: Vec<&Player> = team
         .starting_xi
@@ -121,13 +120,16 @@ pub fn generate_target_positions(
         formation.midfielders as usize,
         PositioningLine::Midfield,
     );
-    let forwards = take_line(&mut outfield, formation.forwards as usize, PositioningLine::Attack);
+    let forwards = take_line(
+        &mut outfield,
+        formation.forwards as usize,
+        PositioningLine::Attack,
+    );
 
     let mentality_shift = mentality_shift(team.tactics.mentality);
     let defensive_line_shift = (f32::from(team.tactics.defensive_line) - 10.0) * 0.55;
     let lateral_half_span = 17.0
-        + (f32::from(team.tactics.width) - 1.0) / 19.0
-            * (PITCH_WIDTH_METERS / 2.0 - 1.5 - 17.0);
+        + (f32::from(team.tactics.width) - 1.0) / 19.0 * (PITCH_WIDTH_METERS / 2.0 - 1.5 - 17.0);
 
     let goalkeeper_progress = match phase {
         TacticalPhase::Attacking => 7.0,
@@ -148,9 +150,7 @@ pub fn generate_target_positions(
         &mut targets,
         defenders,
         PositioningLine::Defence,
-        base_progress(phase, PositioningLine::Defence)
-            + mentality_shift
-            + defensive_line_shift,
+        base_progress(phase, PositioningLine::Defence) + mentality_shift + defensive_line_shift,
         lateral_half_span,
         direction,
     );
@@ -183,12 +183,7 @@ fn take_line<'a>(
     count: usize,
     line: PositioningLine,
 ) -> Vec<&'a Player> {
-    remaining.sort_by_key(|player| {
-        (
-            centrality_priority(player.position, line),
-            player.id.0,
-        )
-    });
+    remaining.sort_by_key(|player| (centrality_priority(player.position, line), player.id.0));
     remaining.drain(..count).collect()
 }
 
@@ -253,12 +248,7 @@ fn append_line(
     let count = players.len();
     let mut lane_order: Vec<usize> = (0..count).collect();
     lane_order.sort_by_key(|index| (2 * *index).abs_diff(count.saturating_sub(1)));
-    players.sort_by_key(|player| {
-        (
-            centrality_priority(player.position, line),
-            player.id.0,
-        )
-    });
+    players.sort_by_key(|player| (centrality_priority(player.position, line), player.id.0));
 
     for (player, lane_index) in players.into_iter().zip(lane_order) {
         let y = lane_coordinate(lane_index, count, lateral_half_span);

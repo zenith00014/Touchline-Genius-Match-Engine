@@ -84,7 +84,9 @@ pub enum CarryError {
 impl CarryInput<'_> {
     /// Validate players, pitch coordinates, duration, pressure, and explicit rolls.
     pub fn validate(&self) -> Result<(), CarryError> {
-        self.carrier.validate().map_err(|_| CarryError::InvalidCarrier)?;
+        self.carrier
+            .validate()
+            .map_err(|_| CarryError::InvalidCarrier)?;
         if !valid_position(self.start_position) || !valid_position(self.target_position) {
             return Err(CarryError::InvalidPosition);
         }
@@ -98,7 +100,10 @@ impl CarryInput<'_> {
             return Err(CarryError::InvalidProbabilityInput);
         }
         if let Some(defender) = self.defender {
-            defender.player.validate().map_err(|_| CarryError::InvalidDefender)?;
+            defender
+                .player
+                .validate()
+                .map_err(|_| CarryError::InvalidDefender)?;
             if !valid_position(defender.position) {
                 return Err(CarryError::InvalidPosition);
             }
@@ -155,17 +160,18 @@ pub fn resolve_carry(input: CarryInput<'_>) -> Result<CarryResult, CarryError> {
     let pace = f32::from(input.carrier.attributes.pace);
     let acceleration = f32::from(input.carrier.attributes.acceleration);
     let condition_factor = 0.5 + f32::from(input.carrier.condition) / 200.0;
-    let style_factor = if input.style == CarryStyle::Sprint { 1.25 } else { 1.0 };
+    let style_factor = if input.style == CarryStyle::Sprint {
+        1.25
+    } else {
+        1.0
+    };
     let max_distance = (3.0 + pace * 0.25 + acceleration * 0.08)
         * condition_factor
         * style_factor
         * input.duration_seconds;
     let distance_moved = requested_distance.min(max_distance) * movement_fraction;
-    let player_position = point_towards(
-        input.start_position,
-        input.target_position,
-        distance_moved,
-    );
+    let player_position =
+        point_towards(input.start_position, input.target_position, distance_moved);
 
     let ball_position = match outcome {
         CarryOutcome::Retained | CarryOutcome::DribbledPast => player_position,
@@ -193,7 +199,11 @@ fn dribble_success_probability(
 ) -> f32 {
     let a = &carrier.attributes;
     let d = &defender.player.attributes;
-    let sprint_penalty = if style == CarryStyle::Sprint { 0.08 } else { 0.0 };
+    let sprint_penalty = if style == CarryStyle::Sprint {
+        0.08
+    } else {
+        0.0
+    };
     let condition_adjustment = (f32::from(carrier.condition) - 75.0) * 0.0015;
     (0.42
         + f32::from(a.dribbling) * 0.012

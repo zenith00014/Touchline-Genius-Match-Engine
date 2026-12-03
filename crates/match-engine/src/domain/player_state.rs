@@ -156,13 +156,8 @@ impl PlayerMatchState {
     }
 
     /// Builds runtime state from an existing player, preserving its match-independent condition.
-    pub fn from_player(
-        player: &Player,
-        position: Coordinates,
-    ) -> Result<Self, PlayerStateError> {
-        player
-            .validate()
-            .map_err(PlayerStateError::InvalidPlayer)?;
+    pub fn from_player(player: &Player, position: Coordinates) -> Result<Self, PlayerStateError> {
+        player.validate().map_err(PlayerStateError::InvalidPlayer)?;
         Self::new(player.id, position, player.condition)
     }
 
@@ -375,7 +370,10 @@ mod invariant_tests {
     #[test]
     fn validate_rejects_invalid_movement_even_when_player_is_active() {
         let mut invalid = state();
-        invalid.movement_direction = MovementDirection { x: f32::NAN, y: 0.0 };
+        invalid.movement_direction = MovementDirection {
+            x: f32::NAN,
+            y: 0.0,
+        };
         assert_eq!(
             invalid.validate(),
             Err(PlayerStateError::InvalidMovementDirection)

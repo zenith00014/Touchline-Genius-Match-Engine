@@ -40,7 +40,9 @@ impl BallPosition {
     pub fn validate(&self) -> Result<(), BallStateError> {
         let x = self.coordinates.x_meters;
         let y = self.coordinates.y_meters;
-        if !x.is_finite() || !y.is_finite() || !(0.0..=PITCH_LENGTH_METERS).contains(&x)
+        if !x.is_finite()
+            || !y.is_finite()
+            || !(0.0..=PITCH_LENGTH_METERS).contains(&x)
             || !(0.0..=PITCH_WIDTH_METERS).contains(&y)
         {
             return Err(BallStateError::InvalidCoordinates);
@@ -132,8 +134,12 @@ impl fmt::Display for BallStateError {
             Self::InvalidCoordinates => "ball coordinates must be finite and within the pitch",
             Self::InvalidHeight => "ball height must be finite and between 0 and 30 metres",
             Self::InvalidVelocity => "ball velocity components must be finite",
-            Self::InconsistentMovementState => "position, velocity, and movement state are inconsistent",
-            Self::InconsistentLastTouch => "last-touch team and player must both be present or both absent",
+            Self::InconsistentMovementState => {
+                "position, velocity, and movement state are inconsistent"
+            }
+            Self::InconsistentLastTouch => {
+                "last-touch team and player must both be present or both absent"
+            }
         };
         f.write_str(message)
     }

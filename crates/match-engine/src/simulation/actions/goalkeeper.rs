@@ -83,10 +83,8 @@ impl GoalkeeperContext {
 fn is_goal_centre(point: Coordinates) -> bool {
     point.is_on_pitch()
         && (point.x_meters.abs() <= GOAL_CENTRE_TOLERANCE_METERS
-            || (point.x_meters - PITCH_LENGTH_METERS).abs()
-                <= GOAL_CENTRE_TOLERANCE_METERS)
-        && (point.y_meters - GOAL_CENTRE_Y_METERS).abs()
-            <= GOAL_CENTRE_TOLERANCE_METERS
+            || (point.x_meters - PITCH_LENGTH_METERS).abs() <= GOAL_CENTRE_TOLERANCE_METERS)
+        && (point.y_meters - GOAL_CENTRE_Y_METERS).abs() <= GOAL_CENTRE_TOLERANCE_METERS
 }
 
 fn validate_shot_target_for_goal(
@@ -164,8 +162,7 @@ pub fn resolve_save(
         - f32::from(a.decisions) * 0.002)
         .clamp(0.08, 1.5);
     let flight_time = distance(shot.origin, shot.target) / shot.speed_mps;
-    let reach_m = (reaction_time_s.min(flight_time)
-        * (2.5 + f32::from(a.reflexes) * 0.12)
+    let reach_m = (reaction_time_s.min(flight_time) * (2.5 + f32::from(a.reflexes) * 0.12)
         + f32::from(a.jumping) * 0.025)
         .clamp(0.0, 5.0);
 

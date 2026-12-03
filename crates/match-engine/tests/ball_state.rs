@@ -113,7 +113,10 @@ fn pitch_corners_and_edges_are_inclusive() {
         (52.5, PITCH_WIDTH_METERS),
     ];
     for (x, y) in valid {
-        assert!(position(x, y, 0.0).validate().is_ok(), "expected valid ({x}, {y})");
+        assert!(
+            position(x, y, 0.0).validate().is_ok(),
+            "expected valid ({x}, {y})"
+        );
     }
 }
 
@@ -132,7 +135,11 @@ fn coordinates_just_inside_each_pitch_boundary_are_valid() {
 #[test]
 fn maximum_height_is_valid_for_an_airborne_ball_at_a_pitch_corner() {
     let ball = BallState::new(
-        position(PITCH_LENGTH_METERS, PITCH_WIDTH_METERS, MAX_BALL_HEIGHT_METERS),
+        position(
+            PITCH_LENGTH_METERS,
+            PITCH_WIDTH_METERS,
+            MAX_BALL_HEIGHT_METERS,
+        ),
         BallVelocity::ZERO,
         BallMovementState::Airborne,
         None,
@@ -201,7 +208,9 @@ fn extreme_finite_horizontal_coordinates_are_rejected_as_out_of_bounds() {
 #[test]
 fn zero_and_maximum_height_are_inclusive() {
     assert!(position(1.0, 1.0, 0.0).validate().is_ok());
-    assert!(position(1.0, 1.0, MAX_BALL_HEIGHT_METERS).validate().is_ok());
+    assert!(position(1.0, 1.0, MAX_BALL_HEIGHT_METERS)
+        .validate()
+        .is_ok());
 }
 
 #[test]
@@ -260,7 +269,9 @@ fn non_finite_velocity_components_are_rejected_individually() {
 
 #[test]
 fn extreme_finite_velocity_is_allowed_because_no_speed_cap_is_defined() {
-    assert!(BallVelocity::new(f32::MAX, f32::MIN, 0.0).validate().is_ok());
+    assert!(BallVelocity::new(f32::MAX, f32::MIN, 0.0)
+        .validate()
+        .is_ok());
     assert!(rolling(f32::MAX, f32::MIN).validate().is_ok());
 }
 
@@ -273,7 +284,13 @@ fn stationary_requires_ground_level_and_zero_velocity() {
     ];
     for (position, velocity) in cases {
         assert_eq!(
-            BallState::new(position, velocity, BallMovementState::Stationary, None, None),
+            BallState::new(
+                position,
+                velocity,
+                BallMovementState::Stationary,
+                None,
+                None
+            ),
             Err(BallStateError::InconsistentMovementState)
         );
     }
@@ -423,7 +440,8 @@ fn last_touch_update_is_atomic_and_can_clear_attribution() {
         Err(BallStateError::InconsistentLastTouch)
     );
     assert_eq!(ball.last_touch(), None);
-    ball.update_last_touch(Some(TeamId(1)), Some(PlayerId(9))).unwrap();
+    ball.update_last_touch(Some(TeamId(1)), Some(PlayerId(9)))
+        .unwrap();
     assert_eq!(ball.last_touch().unwrap().player_id, PlayerId(9));
     ball.update_last_touch(None, None).unwrap();
     assert_eq!(ball.last_touch(), None);

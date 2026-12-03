@@ -140,7 +140,9 @@ fn generates_valid_target_positions_for_all_eleven_starters() {
     );
 
     assert!(targets.iter().any(|target| target.area == PitchArea::Left));
-    assert!(targets.iter().any(|target| target.area == PitchArea::Central));
+    assert!(targets
+        .iter()
+        .any(|target| target.area == PitchArea::Central));
     assert!(targets.iter().any(|target| target.area == PitchArea::Right));
 }
 
@@ -187,10 +189,10 @@ fn attacking_direction_mirrors_positions_across_pitch_length() {
 
     for target in &left_to_right {
         let mirrored = target_for(&right_to_left, target.player_id);
-        assert!((target.position.x_meters + mirrored.position.x_meters
-            - PITCH_LENGTH_METERS)
-            .abs()
-            < 0.001);
+        assert!(
+            (target.position.x_meters + mirrored.position.x_meters - PITCH_LENGTH_METERS).abs()
+                < 0.001
+        );
         assert_eq!(target.position.y_meters, mirrored.position.y_meters);
         assert_eq!(target.area, mirrored.area);
         assert_eq!(target.line, mirrored.line);
@@ -312,19 +314,12 @@ fn invalid_tactical_settings_are_rejected() {
     .is_err());
 }
 
-fn players_in_lateral_order(
-    targets: &[TargetPosition],
-    line: PositioningLine,
-) -> Vec<PlayerId> {
+fn players_in_lateral_order(targets: &[TargetPosition], line: PositioningLine) -> Vec<PlayerId> {
     let mut players: Vec<_> = targets
         .iter()
         .filter(|target| target.line == line)
         .collect();
-    players.sort_by(|left, right| {
-        left.position
-            .y_meters
-            .total_cmp(&right.position.y_meters)
-    });
+    players.sort_by(|left, right| left.position.y_meters.total_cmp(&right.position.y_meters));
     players.iter().map(|target| target.player_id).collect()
 }
 
@@ -430,12 +425,10 @@ fn exhaustively_positions_every_valid_formation_and_tactical_extreme() {
                                 assert!(target.position.x_meters.is_finite());
                                 assert!(target.position.y_meters.is_finite());
                                 assert!(
-                                    (0.0..=PITCH_LENGTH_METERS)
-                                        .contains(&target.position.x_meters)
+                                    (0.0..=PITCH_LENGTH_METERS).contains(&target.position.x_meters)
                                 );
                                 assert!(
-                                    (0.0..=PITCH_WIDTH_METERS)
-                                        .contains(&target.position.y_meters)
+                                    (0.0..=PITCH_WIDTH_METERS).contains(&target.position.y_meters)
                                 );
 
                                 let mirrored = target_for(&right_to_left, target.player_id);
@@ -530,14 +523,9 @@ fn every_formation_and_tactical_extreme_preserves_longitudinal_line_spacing() {
                             ] {
                                 let targets =
                                     generate_target_positions(&team, phase, direction).unwrap();
-                                let goalkeeper = line_mean_x(
-                                    &targets,
-                                    PositioningLine::Goalkeeper,
-                                );
-                                let defence =
-                                    line_mean_x(&targets, PositioningLine::Defence);
-                                let midfield =
-                                    line_mean_x(&targets, PositioningLine::Midfield);
+                                let goalkeeper = line_mean_x(&targets, PositioningLine::Goalkeeper);
+                                let defence = line_mean_x(&targets, PositioningLine::Defence);
+                                let midfield = line_mean_x(&targets, PositioningLine::Midfield);
                                 let attack = line_mean_x(&targets, PositioningLine::Attack);
 
                                 match direction {
@@ -577,8 +565,7 @@ fn width_changes_lateral_spacing_without_changing_longitudinal_targets() {
             AttackingDirection::LeftToRight,
             AttackingDirection::RightToLeft,
         ] {
-            let narrow =
-                generate_target_positions(&narrow_team, phase, direction).unwrap();
+            let narrow = generate_target_positions(&narrow_team, phase, direction).unwrap();
             let wide = generate_target_positions(&wide_team, phase, direction).unwrap();
 
             for narrow_target in &narrow {
@@ -589,8 +576,7 @@ fn width_changes_lateral_spacing_without_changing_longitudinal_targets() {
                 );
                 if narrow_target.line == PositioningLine::Goalkeeper {
                     assert_eq!(
-                        narrow_target.position,
-                        wide_target.position,
+                        narrow_target.position, wide_target.position,
                         "goalkeeper position must not depend on width"
                     );
                 } else {
@@ -631,12 +617,8 @@ fn goalkeeper_position_is_independent_of_formation_and_width() {
                     reference_team.tactics.mentality = mentality;
                     reference_team.tactics.defensive_line = defensive_line;
                     reference_team.tactics.width = 1;
-                    let reference = generate_target_positions(
-                        &reference_team,
-                        phase,
-                        direction,
-                    )
-                    .unwrap();
+                    let reference =
+                        generate_target_positions(&reference_team, phase, direction).unwrap();
                     let reference_goalkeeper = reference
                         .iter()
                         .find(|target| target.line == PositioningLine::Goalkeeper)
@@ -666,9 +648,7 @@ fn goalkeeper_position_is_independent_of_formation_and_width() {
                                     generate_target_positions(&team, phase, direction).unwrap();
                                 let goalkeeper = targets
                                     .iter()
-                                    .find(|target| {
-                                        target.line == PositioningLine::Goalkeeper
-                                    })
+                                    .find(|target| target.line == PositioningLine::Goalkeeper)
                                     .unwrap();
 
                                 assert_eq!(goalkeeper.player_id, reference_goalkeeper.player_id);

@@ -17,9 +17,7 @@ mod domain {
 #[path = "../src/simulation/actions/carry.rs"]
 mod carry;
 
-use carry::{
-    resolve_carry, CarryError, CarryInput, CarryOutcome, CarryStyle, DefenderInput,
-};
+use carry::{resolve_carry, CarryError, CarryInput, CarryOutcome, CarryStyle, DefenderInput};
 use event::Coordinates;
 use model::{Player, PlayerAttributes, PlayerId, PlayerPosition};
 
@@ -44,8 +42,14 @@ fn player(id: u16, tackling: u8) -> Player {
 fn base_input<'a>(carrier: &'a Player) -> CarryInput<'a> {
     CarryInput {
         carrier,
-        start_position: Coordinates { x_meters: 20.0, y_meters: 30.0 },
-        target_position: Coordinates { x_meters: 30.0, y_meters: 30.0 },
+        start_position: Coordinates {
+            x_meters: 20.0,
+            y_meters: 30.0,
+        },
+        target_position: Coordinates {
+            x_meters: 30.0,
+            y_meters: 30.0,
+        },
         duration_seconds: 2.0,
         style: CarryStyle::Normal,
         defender: None,
@@ -73,7 +77,10 @@ fn successful_dribble_beats_defender() {
     let mut input = base_input(&carrier);
     input.defender = Some(DefenderInput {
         player: &defender,
-        position: Coordinates { x_meters: 22.0, y_meters: 30.0 },
+        position: Coordinates {
+            x_meters: 22.0,
+            y_meters: 30.0,
+        },
         pressure: 0.2,
     });
     input.control_roll = 0.0;
@@ -87,7 +94,10 @@ fn successful_dribble_beats_defender() {
 fn failed_dribble_can_become_dispossession() {
     let carrier = player(1, 5);
     let defender = player(2, 20);
-    let defender_position = Coordinates { x_meters: 22.0, y_meters: 30.0 };
+    let defender_position = Coordinates {
+        x_meters: 22.0,
+        y_meters: 30.0,
+    };
     let mut input = base_input(&carrier);
     input.defender = Some(DefenderInput {
         player: &defender,
@@ -107,7 +117,10 @@ fn failed_dribble_can_become_dispossession() {
 fn failed_challenge_can_leave_a_loose_ball() {
     let carrier = player(1, 5);
     let defender = player(2, 20);
-    let defender_position = Coordinates { x_meters: 24.0, y_meters: 34.0 };
+    let defender_position = Coordinates {
+        x_meters: 24.0,
+        y_meters: 34.0,
+    };
     let mut input = base_input(&carrier);
     input.defender = Some(DefenderInput {
         player: &defender,
@@ -132,7 +145,10 @@ fn sprinting_changes_movement_and_success_probability() {
     let mut normal = base_input(&carrier);
     normal.defender = Some(DefenderInput {
         player: &defender,
-        position: Coordinates { x_meters: 22.0, y_meters: 30.0 },
+        position: Coordinates {
+            x_meters: 22.0,
+            y_meters: 30.0,
+        },
         pressure: 0.3,
     });
     normal.duration_seconds = 0.5;
@@ -186,8 +202,14 @@ fn zero_distance_target_keeps_all_positions_unchanged() {
 fn maximum_duration_never_moves_beyond_target_or_pitch() {
     let carrier = player(1, 5);
     let mut input = base_input(&carrier);
-    input.start_position = Coordinates { x_meters: 104.0, y_meters: 67.0 };
-    input.target_position = Coordinates { x_meters: 105.0, y_meters: 68.0 };
+    input.start_position = Coordinates {
+        x_meters: 104.0,
+        y_meters: 67.0,
+    };
+    input.target_position = Coordinates {
+        x_meters: 105.0,
+        y_meters: 68.0,
+    };
     input.duration_seconds = 30.0;
     let result = resolve_carry(input).unwrap();
     assert_eq!(result.player_position, input.target_position);
@@ -200,10 +222,22 @@ fn maximum_duration_never_moves_beyond_target_or_pitch() {
 fn all_pitch_corners_are_valid_and_preserved_for_zero_distance_carries() {
     let carrier = player(1, 5);
     let corners = [
-        Coordinates { x_meters: 0.0, y_meters: 0.0 },
-        Coordinates { x_meters: 0.0, y_meters: 68.0 },
-        Coordinates { x_meters: 105.0, y_meters: 0.0 },
-        Coordinates { x_meters: 105.0, y_meters: 68.0 },
+        Coordinates {
+            x_meters: 0.0,
+            y_meters: 0.0,
+        },
+        Coordinates {
+            x_meters: 0.0,
+            y_meters: 68.0,
+        },
+        Coordinates {
+            x_meters: 105.0,
+            y_meters: 0.0,
+        },
+        Coordinates {
+            x_meters: 105.0,
+            y_meters: 68.0,
+        },
     ];
     for corner in corners {
         let mut input = base_input(&carrier);
@@ -221,10 +255,22 @@ fn all_pitch_corners_are_valid_and_preserved_for_zero_distance_carries() {
 fn each_pitch_edge_accepts_target_and_result_remains_in_bounds() {
     let carrier = player(1, 5);
     let edge_targets = [
-        Coordinates { x_meters: 0.0, y_meters: 34.0 },
-        Coordinates { x_meters: 105.0, y_meters: 34.0 },
-        Coordinates { x_meters: 52.5, y_meters: 0.0 },
-        Coordinates { x_meters: 52.5, y_meters: 68.0 },
+        Coordinates {
+            x_meters: 0.0,
+            y_meters: 34.0,
+        },
+        Coordinates {
+            x_meters: 105.0,
+            y_meters: 34.0,
+        },
+        Coordinates {
+            x_meters: 52.5,
+            y_meters: 0.0,
+        },
+        Coordinates {
+            x_meters: 52.5,
+            y_meters: 68.0,
+        },
     ];
     for target in edge_targets {
         let mut input = base_input(&carrier);
@@ -243,7 +289,10 @@ fn distant_defender_is_not_allowed_to_win_the_ball() {
     let mut input = base_input(&carrier);
     input.defender = Some(DefenderInput {
         player: &defender,
-        position: Coordinates { x_meters: 80.0, y_meters: 60.0 },
+        position: Coordinates {
+            x_meters: 80.0,
+            y_meters: 60.0,
+        },
         pressure: 1.0,
     });
     input.control_roll = 0.999;
@@ -262,7 +311,10 @@ fn invalid_defender_attributes_and_pressure_are_rejected() {
     let mut input = base_input(&carrier);
     input.defender = Some(DefenderInput {
         player: &defender,
-        position: Coordinates { x_meters: 22.0, y_meters: 30.0 },
+        position: Coordinates {
+            x_meters: 22.0,
+            y_meters: 30.0,
+        },
         pressure: 0.5,
     });
     assert_eq!(resolve_carry(input), Err(CarryError::InvalidDefender));
@@ -270,7 +322,10 @@ fn invalid_defender_attributes_and_pressure_are_rejected() {
     let valid_defender = player(3, 10);
     input.defender = Some(DefenderInput {
         player: &valid_defender,
-        position: Coordinates { x_meters: 22.0, y_meters: 30.0 },
+        position: Coordinates {
+            x_meters: 22.0,
+            y_meters: 30.0,
+        },
         pressure: f32::NAN,
     });
     assert_eq!(resolve_carry(input), Err(CarryError::InvalidPressure));
@@ -291,7 +346,10 @@ fn extreme_valid_attributes_keep_probability_and_positions_bounded() {
     let mut input = base_input(&carrier);
     input.defender = Some(DefenderInput {
         player: &defender,
-        position: Coordinates { x_meters: 22.0, y_meters: 30.0 },
+        position: Coordinates {
+            x_meters: 22.0,
+            y_meters: 30.0,
+        },
         pressure: 1.0,
     });
     input.control_roll = 0.999;
@@ -319,7 +377,10 @@ fn maximum_defender_attributes_and_carrier_minimums_remain_deterministic() {
     let mut input = base_input(&carrier);
     input.defender = Some(DefenderInput {
         player: &defender,
-        position: Coordinates { x_meters: 22.0, y_meters: 30.0 },
+        position: Coordinates {
+            x_meters: 22.0,
+            y_meters: 30.0,
+        },
         pressure: 1.0,
     });
     input.control_roll = 0.999;
@@ -346,7 +407,10 @@ fn defender_at_challenge_distance_boundary_is_engaged() {
     let mut input = base_input(&carrier);
     input.defender = Some(DefenderInput {
         player: &defender,
-        position: Coordinates { x_meters: 23.0, y_meters: 30.0 },
+        position: Coordinates {
+            x_meters: 23.0,
+            y_meters: 30.0,
+        },
         pressure: 0.2,
     });
     input.control_roll = 0.0;
@@ -388,10 +452,16 @@ fn challenge_radius_is_inclusive_and_uses_starting_positions() {
     // A defender close to the target but outside the start-position radius
     // is not retroactively engaged by the carrier's movement.
     let mut target_near_defender = base_input(&carrier);
-    target_near_defender.target_position = Coordinates { x_meters: 23.0, y_meters: 30.0 };
+    target_near_defender.target_position = Coordinates {
+        x_meters: 23.0,
+        y_meters: 30.0,
+    };
     target_near_defender.defender = Some(DefenderInput {
         player: &defender,
-        position: Coordinates { x_meters: 23.1, y_meters: 30.0 },
+        position: Coordinates {
+            x_meters: 23.1,
+            y_meters: 30.0,
+        },
         pressure: 1.0,
     });
     target_near_defender.control_roll = 0.999;
@@ -410,7 +480,10 @@ fn dribble_probability_is_monotonic_for_each_modelled_skill_and_pressure() {
     let mut input = base_input(&carrier_low);
     input.defender = Some(DefenderInput {
         player: &defender,
-        position: Coordinates { x_meters: 22.0, y_meters: 30.0 },
+        position: Coordinates {
+            x_meters: 22.0,
+            y_meters: 30.0,
+        },
         pressure: 0.2,
     });
     let low_skill = resolve_carry(input).unwrap().success_probability;
@@ -424,13 +497,19 @@ fn dribble_probability_is_monotonic_for_each_modelled_skill_and_pressure() {
     input.carrier = &carrier_low;
     input.defender = Some(DefenderInput {
         player: &weak_defender,
-        position: Coordinates { x_meters: 22.0, y_meters: 30.0 },
+        position: Coordinates {
+            x_meters: 22.0,
+            y_meters: 30.0,
+        },
         pressure: 0.2,
     });
     let weak_tackle_probability = resolve_carry(input).unwrap().success_probability;
     input.defender = Some(DefenderInput {
         player: &strong_tackler,
-        position: Coordinates { x_meters: 22.0, y_meters: 30.0 },
+        position: Coordinates {
+            x_meters: 22.0,
+            y_meters: 30.0,
+        },
         pressure: 0.2,
     });
     let strong_tackle_probability = resolve_carry(input).unwrap().success_probability;
@@ -438,13 +517,19 @@ fn dribble_probability_is_monotonic_for_each_modelled_skill_and_pressure() {
 
     input.defender = Some(DefenderInput {
         player: &weak_defender,
-        position: Coordinates { x_meters: 22.0, y_meters: 30.0 },
+        position: Coordinates {
+            x_meters: 22.0,
+            y_meters: 30.0,
+        },
         pressure: 0.0,
     });
     let no_pressure_probability = resolve_carry(input).unwrap().success_probability;
     input.defender = Some(DefenderInput {
         player: &weak_defender,
-        position: Coordinates { x_meters: 22.0, y_meters: 30.0 },
+        position: Coordinates {
+            x_meters: 22.0,
+            y_meters: 30.0,
+        },
         pressure: 1.0,
     });
     let max_pressure_probability = resolve_carry(input).unwrap().success_probability;
@@ -452,14 +537,20 @@ fn dribble_probability_is_monotonic_for_each_modelled_skill_and_pressure() {
     weak_defender.attributes.strength = 20;
     input.defender = Some(DefenderInput {
         player: &weak_defender,
-        position: Coordinates { x_meters: 22.0, y_meters: 30.0 },
+        position: Coordinates {
+            x_meters: 22.0,
+            y_meters: 30.0,
+        },
         pressure: 0.2,
     });
     let strong_probability = resolve_carry(input).unwrap().success_probability;
     weak_defender.attributes.strength = 1;
     input.defender = Some(DefenderInput {
         player: &weak_defender,
-        position: Coordinates { x_meters: 22.0, y_meters: 30.0 },
+        position: Coordinates {
+            x_meters: 22.0,
+            y_meters: 30.0,
+        },
         pressure: 0.2,
     });
     let weak_probability = resolve_carry(input).unwrap().success_probability;
@@ -473,25 +564,40 @@ fn explicit_roll_thresholds_are_strict_and_contest_cutoff_is_inclusive_on_loose_
     let mut input = base_input(&carrier);
     input.defender = Some(DefenderInput {
         player: &defender,
-        position: Coordinates { x_meters: 22.0, y_meters: 30.0 },
+        position: Coordinates {
+            x_meters: 22.0,
+            y_meters: 30.0,
+        },
         pressure: 0.2,
     });
     let probability = resolve_carry(input).unwrap().success_probability;
 
     input.control_roll = probability - f32::EPSILON;
-    assert_eq!(resolve_carry(input).unwrap().outcome, CarryOutcome::DribbledPast);
+    assert_eq!(
+        resolve_carry(input).unwrap().outcome,
+        CarryOutcome::DribbledPast
+    );
     input.control_roll = probability;
     input.contest_roll = 0.749_999;
-    assert_eq!(resolve_carry(input).unwrap().outcome, CarryOutcome::Dispossessed);
+    assert_eq!(
+        resolve_carry(input).unwrap().outcome,
+        CarryOutcome::Dispossessed
+    );
     input.contest_roll = 0.75;
-    assert_eq!(resolve_carry(input).unwrap().outcome, CarryOutcome::LooseBall);
+    assert_eq!(
+        resolve_carry(input).unwrap().outcome,
+        CarryOutcome::LooseBall
+    );
 }
 
 #[test]
 fn every_outcome_returns_finite_in_bounds_player_and_ball_positions() {
     let carrier = player(1, 5);
     let defender = player(2, 20);
-    let defender_position = Coordinates { x_meters: 22.0, y_meters: 31.0 };
+    let defender_position = Coordinates {
+        x_meters: 22.0,
+        y_meters: 31.0,
+    };
     let cases = [
         (None, 0.0, 0.0, CarryOutcome::Retained),
         (Some(0.2), 0.0, 0.0, CarryOutcome::DribbledPast),
@@ -500,8 +606,14 @@ fn every_outcome_returns_finite_in_bounds_player_and_ball_positions() {
     ];
     for (pressure, control_roll, contest_roll, expected) in cases {
         let mut input = base_input(&carrier);
-        input.start_position = Coordinates { x_meters: 20.0, y_meters: 30.0 };
-        input.target_position = Coordinates { x_meters: 25.0, y_meters: 35.0 };
+        input.start_position = Coordinates {
+            x_meters: 20.0,
+            y_meters: 30.0,
+        };
+        input.target_position = Coordinates {
+            x_meters: 25.0,
+            y_meters: 35.0,
+        };
         input.defender = pressure.map(|pressure| DefenderInput {
             player: &defender,
             position: defender_position,
@@ -515,7 +627,10 @@ fn every_outcome_returns_finite_in_bounds_player_and_ball_positions() {
         assert_position_in_bounds(result.ball_position);
         assert!(result.distance_moved_meters.is_finite());
         assert!(result.success_probability.is_finite());
-        if matches!(expected, CarryOutcome::Retained | CarryOutcome::DribbledPast) {
+        if matches!(
+            expected,
+            CarryOutcome::Retained | CarryOutcome::DribbledPast
+        ) {
             assert_eq!(result.ball_position, result.player_position);
         }
         if expected == CarryOutcome::Dispossessed {
@@ -535,7 +650,10 @@ fn duration_pressure_and_roll_validation_cover_non_finite_and_extreme_values() {
     for roll in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, -0.001, 1.0] {
         let mut input = base_input(&carrier);
         input.control_roll = roll;
-        assert_eq!(resolve_carry(input), Err(CarryError::InvalidProbabilityInput));
+        assert_eq!(
+            resolve_carry(input),
+            Err(CarryError::InvalidProbabilityInput)
+        );
     }
 
     let defender = player(2, 10);
@@ -543,7 +661,10 @@ fn duration_pressure_and_roll_validation_cover_non_finite_and_extreme_values() {
         let mut input = base_input(&carrier);
         input.defender = Some(DefenderInput {
             player: &defender,
-            position: Coordinates { x_meters: 22.0, y_meters: 30.0 },
+            position: Coordinates {
+                x_meters: 22.0,
+                y_meters: 30.0,
+            },
             pressure,
         });
         assert_eq!(resolve_carry(input), Err(CarryError::InvalidPressure));
@@ -554,8 +675,14 @@ fn duration_pressure_and_roll_validation_cover_non_finite_and_extreme_values() {
 fn diagonal_corner_to_corner_movement_is_finite_and_capped_at_target() {
     let carrier = player(1, 5);
     let mut input = base_input(&carrier);
-    input.start_position = Coordinates { x_meters: 0.0, y_meters: 0.0 };
-    input.target_position = Coordinates { x_meters: 105.0, y_meters: 68.0 };
+    input.start_position = Coordinates {
+        x_meters: 0.0,
+        y_meters: 0.0,
+    };
+    input.target_position = Coordinates {
+        x_meters: 105.0,
+        y_meters: 68.0,
+    };
     input.duration_seconds = 30.0;
     let result = resolve_carry(input).unwrap();
     assert_eq!(result.player_position, input.target_position);
@@ -575,13 +702,7 @@ fn invalid_players_coordinates_and_contest_rolls_are_rejected() {
     );
 
     let valid_carrier = player(2, 5);
-    for invalid_coordinate in [
-        f32::NAN,
-        f32::INFINITY,
-        f32::NEG_INFINITY,
-        -0.001,
-        105.001,
-    ] {
+    for invalid_coordinate in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, -0.001, 105.001] {
         let mut input = base_input(&valid_carrier);
         input.start_position.x_meters = invalid_coordinate;
         assert_eq!(resolve_carry(input), Err(CarryError::InvalidPosition));
@@ -602,13 +723,7 @@ fn invalid_players_coordinates_and_contest_rolls_are_rejected() {
         Err(CarryError::InvalidPosition)
     );
 
-    for contest_roll in [
-        f32::NAN,
-        f32::INFINITY,
-        f32::NEG_INFINITY,
-        -0.001,
-        1.0,
-    ] {
+    for contest_roll in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, -0.001, 1.0] {
         let mut input = base_input(&valid_carrier);
         input.contest_roll = contest_roll;
         assert_eq!(

@@ -67,7 +67,10 @@ fn updates_position_and_direction_only_with_valid_values() {
         .set_movement_direction(MovementDirection::new(0.5, -1.0).unwrap())
         .unwrap();
     assert_eq!(state.position(), coordinates(25.0, 30.0));
-    assert_eq!(state.movement_direction(), MovementDirection { x: 0.5, y: -1.0 });
+    assert_eq!(
+        state.movement_direction(),
+        MovementDirection { x: 0.5, y: -1.0 }
+    );
 
     assert_eq!(
         state.update_position(coordinates(-0.1, 30.0)).unwrap_err(),
@@ -143,13 +146,17 @@ fn substitution_clears_action_and_prevents_reentry_or_further_actions() {
 #[test]
 fn unavailable_player_can_return_but_sent_off_player_cannot() {
     let mut unavailable = PlayerMatchState::new(PlayerId(1), coordinates(50.0, 34.0), 100).unwrap();
-    unavailable.set_status(PlayerMatchStatus::Unavailable).unwrap();
+    unavailable
+        .set_status(PlayerMatchStatus::Unavailable)
+        .unwrap();
     unavailable.set_status(PlayerMatchStatus::OnPitch).unwrap();
     assert!(unavailable.is_on_pitch());
 
     unavailable.set_status(PlayerMatchStatus::SentOff).unwrap();
     assert_eq!(
-        unavailable.set_status(PlayerMatchStatus::OnPitch).unwrap_err(),
+        unavailable
+            .set_status(PlayerMatchStatus::OnPitch)
+            .unwrap_err(),
         PlayerStateError::InvalidStatusTransition {
             from: PlayerMatchStatus::SentOff,
             to: PlayerMatchStatus::OnPitch,
@@ -202,12 +209,18 @@ fn every_gameplay_update_is_rejected_after_player_leaves_the_pitch() {
             state.update_position(coordinates(41.0, 21.0)),
             Err(PlayerStateError::PlayerNotOnPitch)
         );
-        assert_eq!(state, before, "position update mutated state for {status:?}");
+        assert_eq!(
+            state, before,
+            "position update mutated state for {status:?}"
+        );
         assert_eq!(
             state.set_movement_direction(MovementDirection::new(1.0, 0.0).unwrap()),
             Err(PlayerStateError::PlayerNotOnPitch)
         );
-        assert_eq!(state, before, "movement update mutated state for {status:?}");
+        assert_eq!(
+            state, before,
+            "movement update mutated state for {status:?}"
+        );
         assert_eq!(
             state.set_action(PlayerActionState::Moving),
             Err(PlayerStateError::PlayerNotOnPitch)
@@ -217,7 +230,10 @@ fn every_gameplay_update_is_rejected_after_player_leaves_the_pitch() {
             state.set_condition(50),
             Err(PlayerStateError::PlayerNotOnPitch)
         );
-        assert_eq!(state, before, "condition update mutated state for {status:?}");
+        assert_eq!(
+            state, before,
+            "condition update mutated state for {status:?}"
+        );
         assert_eq!(
             state.record_yellow_card(),
             Err(PlayerStateError::PlayerNotOnPitch)
@@ -285,31 +301,81 @@ fn second_yellow_clears_both_action_and_movement_and_blocks_further_updates() {
     );
 }
 
-
 #[test]
 fn status_transition_matrix_matches_the_documented_rules() {
     let cases = [
         (PlayerMatchStatus::OnPitch, PlayerMatchStatus::OnPitch, true),
-        (PlayerMatchStatus::OnPitch, PlayerMatchStatus::Substituted, true),
+        (
+            PlayerMatchStatus::OnPitch,
+            PlayerMatchStatus::Substituted,
+            true,
+        ),
         (PlayerMatchStatus::OnPitch, PlayerMatchStatus::SentOff, true),
-        (PlayerMatchStatus::OnPitch, PlayerMatchStatus::Unavailable, true),
-        (PlayerMatchStatus::Substituted, PlayerMatchStatus::OnPitch, false),
-        (PlayerMatchStatus::Substituted, PlayerMatchStatus::Substituted, true),
-        (PlayerMatchStatus::Substituted, PlayerMatchStatus::SentOff, false),
-        (PlayerMatchStatus::Substituted, PlayerMatchStatus::Unavailable, false),
-        (PlayerMatchStatus::SentOff, PlayerMatchStatus::OnPitch, false),
-        (PlayerMatchStatus::SentOff, PlayerMatchStatus::Substituted, false),
+        (
+            PlayerMatchStatus::OnPitch,
+            PlayerMatchStatus::Unavailable,
+            true,
+        ),
+        (
+            PlayerMatchStatus::Substituted,
+            PlayerMatchStatus::OnPitch,
+            false,
+        ),
+        (
+            PlayerMatchStatus::Substituted,
+            PlayerMatchStatus::Substituted,
+            true,
+        ),
+        (
+            PlayerMatchStatus::Substituted,
+            PlayerMatchStatus::SentOff,
+            false,
+        ),
+        (
+            PlayerMatchStatus::Substituted,
+            PlayerMatchStatus::Unavailable,
+            false,
+        ),
+        (
+            PlayerMatchStatus::SentOff,
+            PlayerMatchStatus::OnPitch,
+            false,
+        ),
+        (
+            PlayerMatchStatus::SentOff,
+            PlayerMatchStatus::Substituted,
+            false,
+        ),
         (PlayerMatchStatus::SentOff, PlayerMatchStatus::SentOff, true),
-        (PlayerMatchStatus::SentOff, PlayerMatchStatus::Unavailable, false),
-        (PlayerMatchStatus::Unavailable, PlayerMatchStatus::OnPitch, true),
-        (PlayerMatchStatus::Unavailable, PlayerMatchStatus::Substituted, false),
-        (PlayerMatchStatus::Unavailable, PlayerMatchStatus::SentOff, false),
-        (PlayerMatchStatus::Unavailable, PlayerMatchStatus::Unavailable, true),
+        (
+            PlayerMatchStatus::SentOff,
+            PlayerMatchStatus::Unavailable,
+            false,
+        ),
+        (
+            PlayerMatchStatus::Unavailable,
+            PlayerMatchStatus::OnPitch,
+            true,
+        ),
+        (
+            PlayerMatchStatus::Unavailable,
+            PlayerMatchStatus::Substituted,
+            false,
+        ),
+        (
+            PlayerMatchStatus::Unavailable,
+            PlayerMatchStatus::SentOff,
+            false,
+        ),
+        (
+            PlayerMatchStatus::Unavailable,
+            PlayerMatchStatus::Unavailable,
+            true,
+        ),
     ];
 
     for (initial, target, allowed) in cases {
-        let mut state =
-            PlayerMatchState::new(PlayerId(10), coordinates(52.0, 34.0), 80).unwrap();
+        let mut state = PlayerMatchState::new(PlayerId(10), coordinates(52.0, 34.0), 80).unwrap();
         if initial != PlayerMatchStatus::OnPitch {
             state.set_status(initial).unwrap();
         }
@@ -339,8 +405,7 @@ fn every_action_is_available_only_while_on_pitch() {
     ];
 
     for action in actions {
-        let mut active =
-            PlayerMatchState::new(PlayerId(12), coordinates(52.0, 34.0), 80).unwrap();
+        let mut active = PlayerMatchState::new(PlayerId(12), coordinates(52.0, 34.0), 80).unwrap();
         assert_eq!(active.set_action(action), Ok(()));
         assert_eq!(active.action(), action);
         assert!(active.validate().is_ok());
@@ -367,8 +432,7 @@ fn every_action_is_available_only_while_on_pitch() {
 #[test]
 fn direct_red_card_dismissal_clears_action_and_movement_without_fabricating_yellows() {
     for yellow_cards in 0..=1 {
-        let mut state =
-            PlayerMatchState::new(PlayerId(14), coordinates(52.0, 34.0), 80).unwrap();
+        let mut state = PlayerMatchState::new(PlayerId(14), coordinates(52.0, 34.0), 80).unwrap();
         for _ in 0..yellow_cards {
             state.record_yellow_card().unwrap();
         }
@@ -463,8 +527,7 @@ fn accepts_all_pitch_edges_and_rejects_values_immediately_outside() {
 
 #[test]
 fn condition_endpoints_and_card_limit_are_enforced_without_partial_updates() {
-    let mut state =
-        PlayerMatchState::new(PlayerId(16), coordinates(52.0, 34.0), 0).unwrap();
+    let mut state = PlayerMatchState::new(PlayerId(16), coordinates(52.0, 34.0), 0).unwrap();
     state.set_condition(100).unwrap();
     assert_eq!(state.condition(), 100);
     state.set_condition(0).unwrap();
@@ -489,8 +552,7 @@ fn condition_endpoints_and_card_limit_are_enforced_without_partial_updates() {
 
 #[test]
 fn unavailable_player_can_resume_and_then_complete_normal_gameplay_updates() {
-    let mut state =
-        PlayerMatchState::new(PlayerId(17), coordinates(10.0, 10.0), 50).unwrap();
+    let mut state = PlayerMatchState::new(PlayerId(17), coordinates(10.0, 10.0), 50).unwrap();
     state.set_action(PlayerActionState::Carrying).unwrap();
     state
         .set_movement_direction(MovementDirection::new(0.5, -0.5).unwrap())
@@ -512,7 +574,6 @@ fn unavailable_player_can_resume_and_then_complete_normal_gameplay_updates() {
     assert!(state.validate().is_ok());
 }
 
-
 #[test]
 fn position_updates_accept_pitch_perimeter_and_reject_every_outside_edge_atomically() {
     let valid_positions = [
@@ -525,8 +586,7 @@ fn position_updates_accept_pitch_perimeter_and_reject_every_outside_edge_atomica
         coordinates(52.5, 0.0),
         coordinates(52.5, 68.0),
     ];
-    let mut state =
-        PlayerMatchState::new(PlayerId(18), coordinates(52.5, 34.0), 75).unwrap();
+    let mut state = PlayerMatchState::new(PlayerId(18), coordinates(52.5, 34.0), 75).unwrap();
     for position in valid_positions {
         state.update_position(position).unwrap();
         assert_eq!(state.position(), position);

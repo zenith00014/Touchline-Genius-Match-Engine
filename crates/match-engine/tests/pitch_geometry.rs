@@ -204,7 +204,6 @@ fn attacking_progress_is_symmetric_for_mirrored_coordinates() {
     }
 }
 
-
 fn next_up(value: f32) -> f32 {
     if value == 0.0 {
         f32::from_bits(1)
@@ -312,10 +311,7 @@ fn zone_dividing_lines_are_stable_on_both_sides() {
             lower
         );
         assert_eq!(zone_at(point(52.5, boundary)).unwrap().lane, upper);
-        assert_eq!(
-            zone_at(point(52.5, next_up(boundary))).unwrap().lane,
-            upper
-        );
+        assert_eq!(zone_at(point(52.5, next_up(boundary))).unwrap().lane, upper);
     }
 }
 

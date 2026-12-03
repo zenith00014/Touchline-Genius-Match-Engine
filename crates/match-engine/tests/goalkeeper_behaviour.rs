@@ -84,9 +84,15 @@ fn parry_returns_unit_lateral_rebound_not_incoming_shot_direction() {
     let dot = rebound.x * incoming_x + rebound.y * incoming_y;
 
     assert!((magnitude - 1.0).abs() < 0.001);
-    assert!(dot.abs() < 0.001, "rebound must be perpendicular to incoming path");
+    assert!(
+        dot.abs() < 0.001,
+        "rebound must be perpendicular to incoming path"
+    );
     assert!(rebound.x.abs() < 0.001);
-    assert!(rebound.y > 0.0, "centred keeper uses positive perpendicular tie-break");
+    assert!(
+        rebound.y > 0.0,
+        "centred keeper uses positive perpendicular tie-break"
+    );
 }
 
 #[test]
@@ -217,15 +223,20 @@ fn resolver_outputs_are_finite_and_probability_is_bounded_for_extreme_valid_inpu
     assert!((200..=9_700).contains(&result.save_probability_bps));
 }
 
-
 #[test]
 fn accepts_goal_mouth_posts_for_both_goals() {
     for (goal_x, keeper_context) in [
         (
             0.0,
             GoalkeeperContext {
-                position: Coordinates { x_meters: 5.0, y_meters: 34.0 },
-                goal_centre: Coordinates { x_meters: 0.0, y_meters: 34.0 },
+                position: Coordinates {
+                    x_meters: 5.0,
+                    y_meters: 34.0,
+                },
+                goal_centre: Coordinates {
+                    x_meters: 0.0,
+                    y_meters: 34.0,
+                },
             },
         ),
         (105.0, context()),
@@ -233,7 +244,10 @@ fn accepts_goal_mouth_posts_for_both_goals() {
         for y in [34.0 - 7.32 / 2.0, 34.0 + 7.32 / 2.0] {
             let mut attempt = shot();
             attempt.origin.x_meters = if goal_x == 0.0 { 20.0 } else { 85.0 };
-            attempt.target = Coordinates { x_meters: goal_x, y_meters: y };
+            attempt.target = Coordinates {
+                x_meters: goal_x,
+                y_meters: y,
+            };
             assert!(resolve_save(&player(), keeper_context, attempt, 0).is_ok());
         }
     }
@@ -242,9 +256,18 @@ fn accepts_goal_mouth_posts_for_both_goals() {
 #[test]
 fn rejects_invalid_goal_centres_and_shot_goal_mismatches() {
     for point in [
-        Coordinates { x_meters: 52.5, y_meters: 34.0 },
-        Coordinates { x_meters: 105.0, y_meters: 20.0 },
-        Coordinates { x_meters: 20.0, y_meters: 34.0 },
+        Coordinates {
+            x_meters: 52.5,
+            y_meters: 34.0,
+        },
+        Coordinates {
+            x_meters: 105.0,
+            y_meters: 20.0,
+        },
+        Coordinates {
+            x_meters: 20.0,
+            y_meters: 34.0,
+        },
     ] {
         let mut invalid = context();
         invalid.goal_centre = point;
@@ -253,10 +276,22 @@ fn rejects_invalid_goal_centres_and_shot_goal_mismatches() {
     }
 
     for target in [
-        Coordinates { x_meters: 105.0, y_meters: 34.0 - 7.32 / 2.0 - 0.001 },
-        Coordinates { x_meters: 105.0, y_meters: 34.0 + 7.32 / 2.0 + 0.001 },
-        Coordinates { x_meters: 104.0, y_meters: 34.0 },
-        Coordinates { x_meters: 0.0, y_meters: 34.0 },
+        Coordinates {
+            x_meters: 105.0,
+            y_meters: 34.0 - 7.32 / 2.0 - 0.001,
+        },
+        Coordinates {
+            x_meters: 105.0,
+            y_meters: 34.0 + 7.32 / 2.0 + 0.001,
+        },
+        Coordinates {
+            x_meters: 104.0,
+            y_meters: 34.0,
+        },
+        Coordinates {
+            x_meters: 0.0,
+            y_meters: 34.0,
+        },
     ] {
         let mut attempt = shot();
         attempt.target = target;
@@ -264,12 +299,24 @@ fn rejects_invalid_goal_centres_and_shot_goal_mismatches() {
     }
 
     let left_context = GoalkeeperContext {
-        position: Coordinates { x_meters: 5.0, y_meters: 34.0 },
-        goal_centre: Coordinates { x_meters: 0.0, y_meters: 34.0 },
+        position: Coordinates {
+            x_meters: 5.0,
+            y_meters: 34.0,
+        },
+        goal_centre: Coordinates {
+            x_meters: 0.0,
+            y_meters: 34.0,
+        },
     };
     let left_shot = ShotTrajectory {
-        origin: Coordinates { x_meters: 20.0, y_meters: 34.0 },
-        target: Coordinates { x_meters: 0.0, y_meters: 34.0 },
+        origin: Coordinates {
+            x_meters: 20.0,
+            y_meters: 34.0,
+        },
+        target: Coordinates {
+            x_meters: 0.0,
+            y_meters: 34.0,
+        },
         speed_mps: 20.0,
         height_m: 1.0,
     };
@@ -278,13 +325,28 @@ fn rejects_invalid_goal_centres_and_shot_goal_mismatches() {
 
 #[test]
 fn public_positioning_quality_handles_invalid_and_degenerate_geometry() {
-    let valid_goal = Coordinates { x_meters: 105.0, y_meters: 34.0 };
-    let valid_origin = Coordinates { x_meters: 85.0, y_meters: 34.0 };
-    let valid_keeper = Coordinates { x_meters: 100.0, y_meters: 34.0 };
-    assert_eq!(positioning_quality(valid_keeper, valid_origin, valid_origin), 0.0);
+    let valid_goal = Coordinates {
+        x_meters: 105.0,
+        y_meters: 34.0,
+    };
+    let valid_origin = Coordinates {
+        x_meters: 85.0,
+        y_meters: 34.0,
+    };
+    let valid_keeper = Coordinates {
+        x_meters: 100.0,
+        y_meters: 34.0,
+    };
+    assert_eq!(
+        positioning_quality(valid_keeper, valid_origin, valid_origin),
+        0.0
+    );
     assert_eq!(
         positioning_quality(
-            Coordinates { x_meters: f32::NAN, y_meters: 34.0 },
+            Coordinates {
+                x_meters: f32::NAN,
+                y_meters: 34.0
+            },
             valid_origin,
             valid_goal,
         ),
@@ -293,7 +355,10 @@ fn public_positioning_quality_handles_invalid_and_degenerate_geometry() {
     assert_eq!(
         positioning_quality(
             valid_keeper,
-            Coordinates { x_meters: f32::INFINITY, y_meters: 34.0 },
+            Coordinates {
+                x_meters: f32::INFINITY,
+                y_meters: 34.0
+            },
             valid_goal,
         ),
         0.0
@@ -302,7 +367,10 @@ fn public_positioning_quality_handles_invalid_and_degenerate_geometry() {
         positioning_quality(
             valid_keeper,
             valid_origin,
-            Coordinates { x_meters: f32::NAN, y_meters: 34.0 },
+            Coordinates {
+                x_meters: f32::NAN,
+                y_meters: 34.0
+            },
         ),
         0.0
     );
