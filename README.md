@@ -13,18 +13,23 @@ The current codebase is an early Rust foundation, not a complete football simula
 
 Implemented:
 - Rust workspace with separate match-engine and CLI crates.
-- Player, team, formation, and tactics data models with validation.
-- Match session lifecycle, clock, score, and event history.
-- Match-local deterministic random generator.
-- Basic event-derived team statistics.
-- Initial unit tests and a GitHub Actions workflow.
+- Validated player, team, formation, tactics, and match-session lifecycle models.
+- Canonical match-event types, deterministic match-local randomness, and event-derived team statistics.
+- Shared 105 m × 68 m pitch geometry, pitch zones/lanes, goal/penalty-area bounds, and attacking-direction calculations.
+- Validated 3D ball-state snapshots, movement-state consistency, and paired last-touch attribution.
+- Possession phase/history tracking and validated runtime player match state.
+- Formation-based tactical target-position generation for both attacking directions.
+- Deterministic, explicit-input pass, carry, shot, and goalkeeper resolution modules.
+- Focused regression tests for the integrated domain and action modules; GitHub Actions quality workflow.
 
 Not implemented yet:
-- Ball physics, possession, movement, and the simulation loop.
-- Player decision-making, action resolution, tactical AI, and goalkeeper behaviour.
+- A complete simulation tick/decision loop coordinating players, ball, possession, actions, clock, and canonical events.
+- Ball physics, player movement execution, fatigue/stamina, injuries, and substitutions.
+- Receiving, tackling, interceptions, clearances, restarts, fouls, offsides, and complete referee rules.
+- Match-context validation and atomic application of action outcomes to player, ball, possession, score, and event state.
 - User accounts, authentication, API, database, or browser client.
-- Bot mitigation, anti-cheat enforcement, production monitoring, or deployment.
-- Real-life match-data import or calibration.
+- Production bot mitigation, anti-cheat enforcement, monitoring, or deployment.
+- Real-life match-data import or statistical calibration.
 
 ## Core design rules
 
@@ -41,41 +46,57 @@ Not implemented yet:
 ```text
 .
 ├── .github/
-│   ├── workflows/ci.yml           # Format, lint, tests, dependency audit
-│   ├── dependabot.yml             # Dependency update automation
+│   ├── workflows/ci.yml
+│   ├── dependabot.yml
 │   └── PULL_REQUEST_TEMPLATE.md
 ├── apps/
-│   ├── api/README.md              # Planned authenticated game API boundary
-│   └── web/README.md              # Planned browser game
-├── assets/README.md               # Asset classification and handling rules
+│   ├── api/README.md
+│   └── web/README.md
+├── assets/README.md
 ├── crates/
 │   ├── match-engine/
 │   │   ├── Cargo.toml
-│   │   └── src/
-│   │       ├── domain/
-│   │       │   ├── event.rs       # Canonical event vocabulary and coordinates
-│   │       │   ├── model.rs       # Players, teams, formations, tactics
-│   │       │   └── mod.rs
-│   │       ├── simulation/
-│   │       │   ├── engine.rs      # Match engine entry point
-│   │       │   ├── random.rs      # Match-local deterministic PRNG
-│   │       │   ├── session.rs     # Match state, lifecycle, event validation
-│   │       │   └── mod.rs
-│   │       ├── analytics/
-│   │       │   ├── statistics.rs  # Event-derived statistics
-│   │       │   └── mod.rs
-│   │       └── lib.rs             # Public library API
-│   └── match-cli/                 # Local development harness
+│   │   ├── src/
+│   │   │   ├── domain/
+│   │   │   │   ├── ball.rs
+│   │   │   │   ├── event.rs
+│   │   │   │   ├── model.rs
+│   │   │   │   ├── pitch.rs
+│   │   │   │   ├── player_state.rs
+│   │   │   │   ├── possession.rs
+│   │   │   │   └── mod.rs
+│   │   │   ├── simulation/
+│   │   │   │   ├── actions/
+│   │   │   │   │   ├── carry.rs
+│   │   │   │   │   ├── goalkeeper.rs
+│   │   │   │   │   ├── pass.rs
+│   │   │   │   │   ├── shot.rs
+│   │   │   │   │   └── mod.rs
+│   │   │   │   ├── engine.rs
+│   │   │   │   ├── positioning.rs
+│   │   │   │   ├── random.rs
+│   │   │   │   ├── session.rs
+│   │   │   │   └── mod.rs
+│   │   │   ├── analytics/
+│   │   │   │   ├── statistics.rs
+│   │   │   │   └── mod.rs
+│   │   │   └── lib.rs
+│   │   └── tests/
+│   │       ├── ball_state.rs
+│   │       ├── carry_resolution.rs
+│   │       ├── goalkeeper_behaviour.rs
+│   │       ├── pass_resolution.rs
+│   │       ├── pitch_geometry.rs
+│   │       ├── player_match_state.rs
+│   │       ├── possession.rs
+│   │       ├── shot_resolution.rs
+│   │       └── tactical_positioning.rs
+│   └── match-cli/
 ├── docs/
 │   ├── architecture/system-design.md
 │   ├── security/
-│   │   ├── anti-automation.md
-│   │   └── threat-model.md
 │   └── operations/
-│       ├── production-security-checklist.md
-│       └── vercel-deployment.md
-├── infra/vercel/README.md         # Deployment boundary and configuration notes
-├── .gitignore
+├── infra/vercel/README.md
 ├── Cargo.lock
 ├── Cargo.toml
 ├── SECURITY.md
@@ -90,11 +111,11 @@ The `apps/`, `assets/`, and `infra/` documentation establishes future boundaries
 
 The reusable simulation library. Its modules are separated by responsibility:
 
-- `domain/`: football data types and event contracts.
-- `simulation/`: match session, deterministic randomness, and simulation entry point.
+- `domain/`: player/team data, pitch geometry, validated ball snapshots, possession, runtime player state, and event contracts.
+- `simulation/`: match session, deterministic randomness, tactical target positions, and pure action resolvers for passing, carrying, shooting, and goalkeeping.
 - `analytics/`: statistics derived from the event stream.
 
-The public crate API re-exports stable types from these internal modules. Web frameworks, persistence, and presentation must remain outside this crate.
+The action resolvers are deterministic calculations with explicit inputs and results. They do not yet orchestrate or mutate a complete match. The public crate API exposes the modules; web frameworks, persistence, and presentation remain outside this crate.
 
 ### `touchline-cli`
 
@@ -178,19 +199,25 @@ cargo run --package touchline-cli
 - [ ] Make repository private and protect `main`.
 
 ### Phase 2 — Match-state model
-- Ball position, height, velocity, and controller.
-- Possession, phase of play, player on-pitch state, and tactical positions.
-- Attack direction, pitch geometry, and state invariants.
+- [x] Shared pitch dimensions, geometry, marked areas, zones, lanes, and attacking directions.
+- [x] Validated ball-position, height, velocity, movement-state, and last-touch snapshot model.
+- [x] Possession phases, controller attribution, elapsed duration, and transition history.
+- [x] Runtime player availability, position, action, movement, condition, and card-state model.
+- [x] Formation-based tactical target positions for both directions of attack.
+- [ ] Connect ball, possession, and player-state changes through one authoritative match-state coordinator.
+- [ ] Execute player movement and apply tactical target positions over simulation time.
 
 ### Phase 3 — Match simulation
-- Simulation ticks and decision context.
-- Passing, receiving, carrying, shooting, tackling, interceptions, clearances, and goalkeeper actions.
-- Turnovers, restarts, fouls, offsides, and clock integration.
+- [ ] Simulation ticks, decision context, and legal action selection.
+- [x] Deterministic pass, carry, shot, and goalkeeper calculation modules.
+- [ ] Integrate receiving, tackling, interceptions, clearances, turnovers, restarts, fouls, offsides, and referee decisions.
+- [ ] Apply every action result atomically to ball, player, possession, score, clock, and canonical event history.
+- [ ] Add complete end-to-end match scenarios and reproducibility tests.
 
 ### Phase 4 — Football intelligence
-- Attribute-weighted decisions and role responsibilities.
-- Team shape, pressing, transitions, and tactical changes.
-- Fatigue, injuries, substitutions, and AI manager behaviour.
+- [x] Formation-derived target positions, phase and mentality adjustments, width, and defensive-line parameters.
+- [ ] Attribute-weighted decision-making, role responsibilities, pressing, transitions, and tactical changes.
+- [ ] Fatigue, stamina recovery/depletion, injuries, substitutions, and AI manager behaviour.
 
 ### Phase 5 — Match output
 - Complete event attribution and richer event payloads.
@@ -211,97 +238,43 @@ cargo run --package touchline-cli
 - Optional real-match datasets and statistical validation.
 - 2D/3D match presentation built from engine output, never as a source of game truth.
 
-## Contribution and implementation rules
+## Integrated match-engine components
 
-- Keep `main` as the default integration branch; do not create feature branches unless explicitly requested.
-- **Branch tracking is mandatory:** create every approved new branch from the latest `main`, then immediately add it to [`BRANCH_DETAILS.md`](BRANCH_DETAILS.md). Keep its base `main` commit, purpose, creation date, latest sync with `main`, status, and merge/closure details up to date. Do not leave a branch undocumented.
-- Keep simulation and football rules inside the Rust engine.
-- Keep API, web, persistence, and presentation in separate adapters.
-- Validate all external input at trust boundaries.
-- Add tests for every rule, state transition, and security-sensitive behaviour.
+| Component | Rust module | Current scope |
+|---|---|---|
+| Pitch geometry | `domain::pitch` | Standard 105 m × 68 m geometry, zones/lanes, marked areas, distance helpers, and attack direction |
+| Ball snapshot | `domain::ball` | Validated 3D position/velocity, stationary/rolling/airborne consistency, and last-touch metadata; no physics simulation |
+| Possession | `domain::possession` | Controlled/contested/loose/none phases, controller, duration, and transition history |
+| Player match state | `domain::player_state` | Availability, movement direction, action, position, condition, and card-state invariants |
+| Tactical positioning | `simulation::positioning` | Deterministic starting-position targets derived from formation and team tactics; targets are not actual player positions |
+| Passing | `simulation::actions::pass` | Pure deterministic pass outcome and midpoint interception approximation |
+| Carrying | `simulation::actions::carry` | Pure deterministic carry/dribble outcomes with a 3 m static defender-proximity heuristic |
+| Shooting | `simulation::actions::shot` | Pure deterministic shot geometry, probability, and outcome calculation |
+| Goalkeeping | `simulation::actions::goalkeeper` | Pure deterministic save/catch/parry calculation with bounded shot and goal-mouth validation |
+
+These modules are integrated into the Rust crate and have focused regression test files. They are **not yet a complete simulation engine**: the match session does not yet coordinate these models, enforce all legal football actions, advance players and the ball, apply outcomes, or record the corresponding events.
+
+### Model limitations and integration responsibilities
+
+- The ball height ceiling of 30 m is an input-sanity bound, not a physical trajectory rule. No velocity cap or ball-physics model is defined.
+- Carry challenge eligibility uses a documented 3 m static distance from the carrier's starting position. It does not model defender movement, reach, body orientation, or an interception trajectory.
+- Pass, carry, shot, and goalkeeper probabilities are deterministic heuristics, not calibrated real-world probabilities.
+- The pass resolver carries receiver/team identifiers but does not validate them against live match rosters. The orchestrator must validate receiver/team membership and establish pressure inputs.
+- Shot resolution receives shooter attributes and explicit rolls, not full match context. The orchestrator must validate shooter availability, control, condition policy, and goalkeeper inputs.
+- Goalkeeper resolution accepts only shots directed at one of the two goal mouths. The orchestrator remains responsible for classifying and applying shot outcomes and rebound/possession changes.
+- Tactical output is a target layout. Movement and actual player-state updates must be performed by the future simulation coordinator.
+
+## Development workflow
+
+Development is owner-directed. The repository does not use an autonomous agent team, an Agent 11 coordinator, per-agent chat logs, or an autonomous branch-handoff protocol.
+
+- Keep `main` as the canonical integration branch. Create a feature branch or pull request only when the project owner requests or approves that workflow.
+- Keep football rules and authoritative state transitions inside the Rust engine. Keep API, web, persistence, and presentation in separate adapters.
+- Validate external input at trust boundaries and preserve deterministic behaviour.
+- Add focused regression tests for every rule, invariant, and state transition.
+- Run `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace` before treating a code change as verified.
 - Never commit credentials, private keys, production data, or restricted assets.
 - Update architecture and security documentation when a trust boundary changes.
 - Do not describe planned controls as implemented until they are deployed and verified.
 
-
-## Autonomous match-engine agent team
-
-The current implementation phase is divided among ten autonomous development agents. Each agent works on a separate feature branch created from the same approved `main` baseline, owns only its assigned source and test files, and submits work for independent review. Agents must not merge or integrate one another's changes.
-
-| Agent | Responsibility | Feature branch | Owned source | Owned tests |
-|---|---|---|---|---|
-| A1 | Pitch geometry, zones, distances, coordinate validation, attacking directions | `feature/pitch-geometry` | `domain/pitch.rs` | `tests/pitch_geometry.rs` |
-| A2 | Ball position, height, 3D velocity, movement state, last touch, validation | `feature/ball-state` | `domain/ball.rs` | `tests/ball_state.rs` |
-| A3 | Possession team/player, possession phases, changes, duration, validation | `feature/possession-model` | `domain/possession.rs` | `tests/possession.rs` |
-| A4 | Runtime player position, availability, action state, condition, transitions | `feature/player-match-state` | `domain/player_state.rs` | `tests/player_match_state.rs` |
-| A5 | Formation-based target positions, phase, mentality, width, defensive line | `feature/tactical-positioning` | `simulation/positioning.rs` | `tests/tactical_positioning.rs` |
-| A6 | Stamina depletion/recovery, workload costs, fatigue resistance, condition effects | `feature/fatigue-system` | `simulation/fatigue.rs` | `tests/fatigue.rs` |
-| A7 | Short/medium/long ground and aerial passes, accuracy, pressure, interception | `feature/pass-resolution` | `simulation/actions/pass.rs` | `tests/pass_resolution.rs` |
-| A8 | Ball carrying and dribbling, defender pressure, dispossession, loose-ball outcomes | `feature/carry-resolution` | `simulation/actions/carry.rs` | `tests/carry_resolution.rs` |
-| A9 | Shot distance/angle, shot types, accuracy, pressure, goals/saves/blocks/misses | `feature/shot-resolution` | `simulation/actions/shot.rs` | `tests/shot_resolution.rs` |
-| A10 | Goalkeeper reactions, positioning, anticipation, saves, parries, catches, rebounds | `feature/goalkeeper-behaviour` | `simulation/actions/goalkeeper.rs` | `tests/goalkeeper_behaviour.rs` |
-
-### Shared implementation contract
-
-- Reuse existing `Player`, `PlayerId`, `TeamId`, and `Coordinates` types where applicable.
-- Action resolvers are pure calculations: explicit inputs in, structured results out.
-- Do not mutate `MatchSession`, modify event definitions, or record match statistics from these feature modules.
-- Keep the engine database-free and independent of real-match datasets.
-- All calculations must be deterministic. Any probability/random decision receives an explicit deterministic input; action modules must not create their own RNG.
-- Document public calculations, units, assumptions, and validation rules.
-- Add unit or integration tests for each implementation.
-- Do not modify `main`, `lib.rs`, existing `mod.rs` files, `engine.rs`, `session.rs`, `Cargo.toml`, dependencies, shared interfaces, or another agent's owned files.
-- Submit a concise report with changed files, tests and exact results, and known limitations.
-
-### Agent 11 — Head coordinator and auditor
-
-Agent 11 works from `feature/agent-11-head-coordinator`. It is the team's head agent, technical coordinator, task-prompting lead, and independent auditor. The project owner remains the final authority.
-
-Agent 11 will:
-1. Read the project README and all ten agent communication logs.
-2. Prompt agents on the owner's behalf within the approved project scope.
-3. Track progress, dependencies, questions, blockers, and completion reports.
-4. Inspect actual code and test evidence rather than trusting self-reported completion.
-5. Identify correctness, architecture, compatibility, determinism, validation, testing, and integration flaws.
-6. Write precise audit findings and correction instructions to the responsible agent's log.
-7. Re-audit corrections and mark work approved only after verification.
-8. Coordinate the controlled integration sequence; it does not authorize agents to merge directly into `main`.
-
-### Required read-and-report protocol
-
-The persistent communication folder is on the head-agent branch:
-
-```text
-agent_chat/
-├── A1.md
-├── A2.md
-├── A3.md
-├── A4.md
-├── A5.md
-├── A6.md
-├── A7.md
-├── A8.md
-├── A9.md
-└── A10.md
-```
-
-Each file is an append-only communication log between one developer and Agent 11.
-
-**Before starting or resuming every task, each agent must:**
-1. Read the root `README.md` from `main`.
-2. Check its own `agent_chat/A<n>.md` on `feature/agent-11-head-coordinator`.
-3. Read and acknowledge the latest Agent 11 instruction in that log.
-4. Only then begin or resume implementation on its own feature branch.
-
-**After completing each task, each agent must:**
-1. Run the relevant tests and record exact commands and results.
-2. Check out `feature/agent-11-head-coordinator`.
-3. Append a report to its own `agent_chat/A<n>.md`, including task/status, feature branch and commit SHA, files changed, implementation summary, tests/results, known limitations, and blockers.
-4. Return to its own feature branch and wait for Agent 11's audit.
-5. Read and acknowledge any audit findings, implement requested corrections on its own branch, and report back through the same log.
-
-Agent 11 reads the logs, audits the actual branch implementation, and appends its review and next instructions to the corresponding log. All writers must coordinate sequential commits to the head-agent branch; never delete or rewrite earlier messages. This is a Git-based handoff process, not an always-running background chat service, so agents must explicitly check and update the files.
-
-Audit statuses: `PENDING`, `IN PROGRESS`, `REVIEW REQUIRED`, `REVISION REQUIRED`, `APPROVED`, and `BLOCKED`.
-
-See [Agent 11 operating instructions](https://github.com/zenith00014/Touchline-Genius-Match-Engine/blob/feature/agent-11-head-coordinator/AGENT_11.md) and the [head-agent communication folder](https://github.com/zenith00014/Touchline-Genius-Match-Engine/tree/feature/agent-11-head-coordinator/agent_chat).
+The earlier feature branches and coordination logs are retained only as Git history. They are not an active development workflow or a requirement for future work.
