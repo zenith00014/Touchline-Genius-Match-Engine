@@ -214,9 +214,14 @@ impl MatchRuntimeState {
         home: &Team,
         away: &Team,
     ) -> Result<(), RuntimeStateError> {
-        if team.id != self.home_team_id && team.id != self.away_team_id {
+        if home.id != self.home_team_id
+            || away.id != self.away_team_id
+            || (team.id == home.id && team != home)
+            || (team.id == away.id && team != away)
+            || (team.id != self.home_team_id && team.id != self.away_team_id)
+        {
             return Err(RuntimeStateError(
-                "substitution team is not part of this match".to_owned(),
+                "substitution team must match the current match roster".to_owned(),
             ));
         }
         if !self.roster.contains(&(team.id, outgoing_player_id))
@@ -547,6 +552,31 @@ mod tests {
         );
         assert!(state.player_state(incoming).unwrap().is_on_pitch());
         state.validate(&home, &away).unwrap();
+    }
+
+    #[test]
+    fn substitution_rejects_a_stale_or_altered_team_value() {
+        let home = sample_team(TeamId(1), 0, "Home");
+        let away = sample_team(TeamId(2), 100, "Away");
+        let mut stale_home = home.clone();
+        stale_home.squad[11].condition = 50;
+        let mut state = MatchRuntimeState::new(&home, &away).unwrap();
+        let outgoing = home.starting_xi[0];
+        let incoming = home.squad[11].id;
+        let position = state.player_state(outgoing).unwrap().position();
+
+        assert!(
+            state.substitute_player(
+                &stale_home,
+                outgoing,
+                incoming,
+                position,
+                &home,
+                &away,
+            ).is_err()
+        );
+        assert!(state.player_state(incoming).is_none());
+        assert!(state.player_state(outgoing).unwrap().is_on_pitch());
     }
 
     #[test]

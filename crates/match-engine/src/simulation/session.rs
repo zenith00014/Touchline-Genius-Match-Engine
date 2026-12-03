@@ -4,7 +4,7 @@ use std::fmt::{Display, Formatter};
 use crate::domain::event::{Coordinates, EventType, MatchEvent, MatchPeriod};
 use crate::domain::model::{PlayerId, Team, TeamId};
 use crate::simulation::random::SplitMix64;
-use crate::simulation::runtime::{MatchRuntimeState, RuntimeStateError};
+use crate::simulation::runtime::MatchRuntimeState;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MatchStatus {
