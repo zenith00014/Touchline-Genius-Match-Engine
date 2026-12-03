@@ -106,7 +106,7 @@ fn failed_challenge_can_leave_a_loose_ball() {
     let defender = player(2, 20);
     let defender_position = Coordinates {
         x_meters: 22.0,
-        y_meters: 34.0,
+        y_meters: 32.0,
     };
     let mut input = base_input(&carrier);
     input.defender = Some(DefenderInput {
