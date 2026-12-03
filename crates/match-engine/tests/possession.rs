@@ -327,7 +327,6 @@ fn validates_complete_multi_transition_history_and_duration_continuity() {
 #[test]
 fn rejects_invalid_controlled_state_in_history() {
     let home = team(1, &[10]);
-    let teams = [home.clone()];
     let invalid = test_support::with_history(
         (
             PossessionPhase::Controlled,

@@ -191,8 +191,10 @@ fn shot_type_changes_accuracy_and_save_difficulty() {
 
 #[test]
 fn resolver_rejects_invalid_attributes_and_probability_inputs() {
-    let mut invalid_attributes = PlayerAttributes::default();
-    invalid_attributes.finishing = 0;
+    let invalid_attributes = PlayerAttributes {
+        finishing: 0,
+        ..PlayerAttributes::default()
+    };
     assert_eq!(
         resolve_shot(request(
             &invalid_attributes,

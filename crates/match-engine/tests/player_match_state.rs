@@ -1,15 +1,4 @@
-mod domain {
-    pub mod event {
-        include!("../src/domain/event.rs");
-    }
-    pub mod model {
-        include!("../src/domain/model.rs");
-    }
-    pub mod player_state {
-        include!("../src/domain/player_state.rs");
-    }
-}
-
+use touchline_match_engine::domain;
 use domain::event::Coordinates;
 use domain::model::{Player, PlayerAttributes, PlayerId, PlayerPosition};
 use domain::player_state::{
@@ -474,7 +463,7 @@ fn player_conversion_rejects_invalid_player_records() {
         Err(PlayerStateError::InvalidPlayer(_))
     ));
 
-    let mut player = sample_player(101);
+    let player = sample_player(101);
     assert!(matches!(
         PlayerMatchState::from_player(&player, coordinates(52.0, 34.0)),
         Err(PlayerStateError::InvalidPlayer(_))

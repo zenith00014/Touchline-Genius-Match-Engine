@@ -1,15 +1,4 @@
-use touchline_match_engine::Coordinates;
-
-mod domain {
-    pub mod event {
-        pub use touchline_match_engine::Coordinates;
-    }
-}
-
-#[path = "../src/domain/pitch.rs"]
-mod pitch;
-
-use pitch::{
+use touchline_match_engine::domain::pitch::{
     attacking_progress, distance_between, distance_to_goal, is_in_goal_area, is_in_penalty_area,
     is_valid_coordinate, zone_at, AttackingDirection, PitchLane, PitchThird, PITCH_LENGTH_METERS,
     PITCH_WIDTH_METERS,
